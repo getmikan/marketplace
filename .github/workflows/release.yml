@@ -140,6 +140,9 @@ jobs:
   publish:
     needs: [test, image]
     runs-on: ubuntu-24.04
+    # MARKETPLACE_CATALOG_KEY is a secret of the environment catalog, which deploys from main
+    # only and has a required reviewer: every publication of the catalog waits for approval.
+    environment: catalog
     permissions:
       contents: write # creates the catalog's release
     steps:

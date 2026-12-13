@@ -111,8 +111,9 @@ then:
 3. Builds and pushes only changed images for amd64 and arm64, each tagged with its own
    adapter version (also passed to the build as `VERSION`). Unchanged image digests come
    from the verified previous catalog.
-4. Signs a new complete catalog and publishes it under an automatic `catalog-<run>-<attempt>`
-   tag. The panel reads `releases/latest/download/index.json`.
+4. Waits for the maintainer's approval in the `catalog` environment, then signs a new
+   complete catalog and publishes it under an automatic `catalog-<run>-<attempt>` tag. The
+   panel reads `releases/latest/download/index.json`.
 
 Unrelated documentation and workflow changes do not publish a new catalog. An unavailable
 previous release, invalid signature, unknown image input, or missing digest fails the
@@ -125,9 +126,10 @@ built into them, `Z4QfL07dI/IRReSe6Gr76UcxxPoy4i2GiClBv8RcNuo=` (mikan's
 `internal/release.CatalogKey`). Panels before 0.5.1.1 read only `index.json.sig`, by mikan's
 first release key, which is no longer published: they get no new catalog until they are updated.
 
-Before the first release the maintainer must:
+The repository needs:
 
-- add the repository secret **`MARKETPLACE_CATALOG_KEY`**: the PEM (PKCS#8) Ed25519
+- the secret **`MARKETPLACE_CATALOG_KEY`** of the environment `catalog`, which deploys from
+  `main` only and has the maintainer as a required reviewer: the PEM (PKCS#8) Ed25519
   private key of the public key above. The workflow refuses to publish a catalog that this
   public key does not verify;
 - after the first push of each image, make the package `adapter-<id>` (`tool-<id>` for a
