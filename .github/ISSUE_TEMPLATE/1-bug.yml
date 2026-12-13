@@ -1,0 +1,61 @@
+name: 🐛 Problem with an official addon
+description: A payment method or the Telegram bot from the mikan catalog does not work. Only for a server with nothing but mikan on it.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        > ⛔ **Support only for a server with nothing but mikan on it.**
+        > If the server runs anything besides mikan and its official addons (another panel such as 3x-ui, Marzban or Remnawave, Xray or sing-box, Amnezia, WireGuard, OpenVPN or Outline, websites, bots, other containers or services), there is no support.
+        >
+        > ⛔ **Поддержка только для сервера, на котором нет ничего, кроме mikan.**
+        > Если на сервере помимо mikan и его официальных аддонов есть что-то ещё (другая панель вроде 3x-ui, Marzban или Remnawave, Xray или sing-box, Amnezia, WireGuard, OpenVPN или Outline, сайты, боты, другие контейнеры или сервисы), поддержки не будет.
+
+        This tracker is for the official addons of this catalog. Problems with the panel itself go to [mikan](https://github.com/Miroshka000/mikan/issues/new/choose). Community addons are not mikan's: ask their authors.
+  - type: checkboxes
+    id: rules
+    attributes:
+      label: Before you submit
+      options:
+        - label: "**Nothing but mikan is installed on this server.** Otherwise there is no support. / **На сервере нет ничего, кроме mikan.** Иначе поддержки не будет."
+          required: true
+        - label: The addon is an official one from the mikan catalog (**Addons → Catalog** in the panel), not a community addon or a fork.
+          required: true
+        - label: I searched the [existing issues](https://github.com/getmikan/marketplace/issues?q=is%3Aissue) and found nothing about this.
+          required: true
+  - type: input
+    id: addon
+    attributes:
+      label: Addon and its version
+      placeholder: yookassa 1.0.6
+    validations:
+      required: true
+  - type: input
+    id: mikan-version
+    attributes:
+      label: mikan version
+      description: "`mikan status` shows it."
+      placeholder: 0.5.3.1
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did, what you expected and what happened instead. For a payment, the provider's error and the invoice status, without personal data.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open …
+        2. Press …
+        3. See …
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: "`mikan logs panel` around the time of the problem. Remove shop ids, keys and tokens before you post."
+      render: shell
