@@ -102,7 +102,8 @@ then:
 
 1. Runs tests and verifies the previous release's `index.json.sig2` with the catalog's
    public key. It compares the previous release tag with the new commit.
-2. Requires a newer adapter version for changes to its image inputs. Documentation and
+2. Requires a newer adapter version for changes to its image inputs, a new base image in
+   its Dockerfile included (dependabot proposes those weekly). Documentation and
    tests alone need no bump. A change to shared server code or Go dependencies requires
    a version increase for every adapter whose Dockerfile copies them (not the telegram
    tool, which builds mikan's source). Versions are `x.y.z`, optionally with a fourth

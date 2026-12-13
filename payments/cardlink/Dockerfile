@@ -1,8 +1,11 @@
-# syntax=docker/dockerfile:1.7
+# syntax=docker/dockerfile:1.7@sha256:a57df69d0ea827fb7266491f2813635de6f17269be881f696fbfdf2d83dda33e
 # Build from the repository root:
 #   docker buildx build --platform linux/amd64,linux/arm64 -f payments/cardlink/Dockerfile .
 # Go cross-compiles on the build platform; only the final stage is the target's.
-FROM --platform=$BUILDPLATFORM golang:1.27 AS build
+# The syntax line and the base images are pinned by digest next to their tag, so a rebuild
+# takes the same bytes; dependabot (.github/dependabot.yml) proposes a new digest for the
+# FROM lines when their tag moves (the syntax line is moved by hand).
+FROM --platform=$BUILDPLATFORM golang:1.27@sha256:69a66737734b5ce5a8fd0d5f4a6f2cfa052d4c5771d9617947b0603680551deb AS build
 WORKDIR /src
 COPY go.mod ./
 COPY internal/ internal/
@@ -19,7 +22,7 @@ RUN case "$TARGETARCH" in amd64) want="3e 00" ;; arm64) want="b7 00" ;; *) want=
 
 # Static binary and CA certificates, no shell; runs as 65532 and writes no files, so a
 # read-only root file system is fine.
-FROM gcr.io/distroless/static-debian12:nonroot
+FROM gcr.io/distroless/static-debian12:nonroot@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab
 COPY --from=build /out/adapter /adapter
 USER 65532:65532
 ENTRYPOINT ["/adapter"]
