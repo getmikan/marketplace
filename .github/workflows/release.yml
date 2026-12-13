@@ -5,9 +5,10 @@ name: release
 #
 # Every action is pinned to a commit (the comment is the version it was), and binfmt and
 # buildkit to a digest; dependabot (.github/dependabot.yml) proposes the new commits. Each
-# job has the permissions it needs and no more. No job takes a cache from setup-go
-# (cache: false) or setup-qemu-action (cache-image: false): a cache another run wrote could
-# put its files into what the catalog signs and publishes.
+# job has the permissions it needs and no more. No job takes a cache: not setup-go's
+# (cache: false), not setup-qemu-action's (cache-image: false), and the images are built
+# without the GitHub cache of layers that ci.yml writes (no cache-from): a cache another run
+# wrote could put its files into what the catalog signs and publishes.
 on:
   push:
     branches: [main]
@@ -120,8 +121,6 @@ jobs:
           build-args: VERSION=${{ matrix.adapter.version }}
           push: true
           tags: ${{ matrix.adapter.image }}:${{ matrix.adapter.version }}
-          cache-from: type=gha,scope=${{ matrix.adapter.id }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.adapter.id }}
       - name: Record digest
         env:
           ADAPTER: ${{ matrix.adapter.id }}
