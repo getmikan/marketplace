@@ -185,7 +185,7 @@ func TestCell(t *testing.T) {
 
 // The official catalog's ids come only from a catalog under its own signature, index.json.sig2
 // by the catalog's key: index.json.sig, the release key's signature for the panels before
-// 0.5.1.1, is not looked at, and a .sig2 by another key is refused.
+// 0.5.2.0, is not looked at, and a .sig2 by another key is refused.
 func TestOfficialIDsNeedTheCatalogsSignature(t *testing.T) {
 	_, other, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {

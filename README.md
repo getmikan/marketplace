@@ -11,6 +11,10 @@ catalog the panel installs them from. They come in packages:
   [PROTOCOL-v2.md](PROTOCOL-v2.md): they call the panel's API for addons with the
   permissions the admin approved, and a bot works through the panel's Bot API proxy.
 
+A panel reads this catalog from 0.5.2.0 on (0.5.1.1-rc.12 among the betas): that is the
+oldest panel any addon here installs on, whatever older one is named below (see
+[Releases and signing](#releases-and-signing)).
+
 ## Tools
 
 | id | | Kind |
@@ -125,8 +129,10 @@ release. Adapter removal needs a separate explicit process.
 the catalog's own key, in a context of its own, so a signature made for another kind of
 document never passes for the catalog. The panel and the host check it with the public key
 built into them, `Z4QfL07dI/IRReSe6Gr76UcxxPoy4i2GiClBv8RcNuo=` (mikan's
-`internal/release.CatalogKey`). Panels before 0.5.1.1 read only `index.json.sig`, by mikan's
-first release key, which is no longer published: they get no new catalog until they are updated.
+`internal/release.CatalogKey`). Panels before 0.5.2.0 (before 0.5.1.1-rc.12 among the betas)
+read only `index.json.sig`, signed by mikan's first release key, which is no longer published:
+they cannot read the catalog at all, so installing or updating an addon fails (installed ones
+keep running) until the panel is updated.
 
 The repository needs:
 
