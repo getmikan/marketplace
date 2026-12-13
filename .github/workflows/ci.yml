@@ -1,7 +1,11 @@
 name: ci
 
 # Every push and pull request: formatting, vet, tests, and each adapter's image for
-# amd64 and arm64. Nothing here publishes; releases come from tags (release.yml).
+# amd64 and arm64. Nothing here publishes; the catalog is published from main (release.yml).
+#
+# Every action is pinned to a commit (the comment is the version it was), and binfmt and
+# buildkit to a digest, so that a moved tag cannot change what runs; dependabot
+# (.github/dependabot.yml) proposes the new commits.
 on:
   push:
     branches: ["**"]
@@ -20,8 +24,10 @@ jobs:
     outputs:
       adapters: ${{ steps.list.outputs.adapters }}
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-go@v6
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
         with:
           go-version-file: go.mod
       - name: gofmt
@@ -44,23 +50,34 @@ jobs:
     env:
       DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
     steps:
-      - uses: actions/checkout@v5
-      # Docker Hub limits anonymous pulls per runner address; with the secrets binfmt,
-      # buildkit and the base images are pulled as an account.
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      # binfmt, buildkit and the base images come through Google's Docker Hub mirror;
+      # whatever still falls back to Docker Hub, which limits anonymous pulls per runner
+      # address, is pulled as the account.
       - if: env.DOCKERHUB_USERNAME != ''
-        uses: docker/login-action@v3
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
         with:
           username: ${{ env.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
       # arm64 too: a wrong-architecture binary fails the build (see the Dockerfiles).
-      - uses: docker/setup-qemu-action@v3
-      - uses: docker/setup-buildx-action@v3
+      # binfmt runs privileged and buildkit builds the images: both by digest, the version
+      # beside it, as in release.yml. dependabot does not look into `with:`, so a new one is
+      # pinned here by hand (docker buildx imagetools inspect <image>:<tag>). binfmt does
+      # not come from the GitHub cache either: it is pulled by its digest each time.
+      - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3.7.0
         with:
+          image: mirror.gcr.io/tonistiigi/binfmt:qemu-v10.2.3@sha256:400a4873b838d1b89194d982c45e5fb3cda4593fbfd7e08a02e76b03b21166f0
+          cache-image: false
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+        with:
+          driver-opts: image=mirror.gcr.io/moby/buildkit:v0.35.2@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c
           # Base images through Google's Docker Hub mirror, Docker Hub itself when it fails.
           buildkitd-config-inline: |
             [registry."docker.io"]
               mirrors = ["mirror.gcr.io"]
-      - uses: docker/build-push-action@v6
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         env:
           DOCKER_BUILD_RECORD_UPLOAD: false
         with:
