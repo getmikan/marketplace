@@ -5,9 +5,7 @@
 //
 // index.json is signed with the catalog's own key in the catalog's context: index.json.sig2
 // holds base64(ed25519.Sign(key, Context + the file's exact bytes)), and the panel and the host
-// trust it only with the key whose public half is PublicKey. index.json.sig, the release key's
-// signature over the bytes alone (LegacyKey), is published too while panels before 0.5.1.1,
-// which read only it, are out there.
+// trust it only with the key whose public half is PublicKey.
 package catalog
 
 import (
@@ -28,10 +26,6 @@ import (
 // PublicKey is the public half of the catalog's key (raw Ed25519, base64): the same key as
 // mikan's internal/release.CatalogKey, which the panel and the host verify the catalog with.
 const PublicKey = "Z4QfL07dI/IRReSe6Gr76UcxxPoy4i2GiClBv8RcNuo="
-
-// LegacyKey is the public half of the mikan release key, which signed the catalog for the
-// panels before 0.5.1.1 (index.json.sig).
-const LegacyKey = "Z3wSIPBSaJxh5CsGO8eINI0aM0kyrQ46EcJSNeH85W8="
 
 // Context is what a catalog's signature covers before the file's bytes (mikan's
 // internal/release.CatalogContext): a signature made for another kind of document never
@@ -276,14 +270,9 @@ func (idx Index) Check() error {
 	return nil
 }
 
-// Sign returns the base64 Ed25519 signature of data, the contents of index.json.sig.
-func Sign(data []byte, key ed25519.PrivateKey) string {
-	return base64.StdEncoding.EncodeToString(ed25519.Sign(key, data))
-}
-
-// SignIn returns the signature of data in context, the contents of a .sig2.
+// SignIn returns the base64 Ed25519 signature of data in context, the contents of a .sig2.
 func SignIn(context string, data []byte, key ed25519.PrivateKey) string {
-	return Sign(append([]byte(context), data...), key)
+	return base64.StdEncoding.EncodeToString(ed25519.Sign(key, append([]byte(context), data...)))
 }
 
 // VerifyIn checks a signature made in context over data by pub.
@@ -308,20 +297,6 @@ func Open(data []byte, sig string, pub ed25519.PublicKey) (Index, error) {
 	return idx, idx.Check()
 }
 
-// Verify checks the release key's signature over the exact bytes of index.json (index.json.sig,
-// LegacyKey), then decodes and checks the index.
-func Verify(data []byte, sig string, pub ed25519.PublicKey) (Index, error) {
-	var idx Index
-	raw, err := base64.StdEncoding.DecodeString(strings.TrimSpace(sig))
-	if err != nil || len(pub) != ed25519.PublicKeySize || !ed25519.Verify(pub, data, raw) {
-		return idx, ErrSignature
-	}
-	if err := decodeStrict(data, &idx); err != nil {
-		return idx, fmt.Errorf("catalog: %w", err)
-	}
-	return idx, idx.Check()
-}
-
 // Key decodes a raw Ed25519 public key in base64.
 func Key(b64 string) (ed25519.PublicKey, error) {
 	raw, err := base64.StdEncoding.DecodeString(b64)
@@ -331,7 +306,8 @@ func Key(b64 string) (ed25519.PublicKey, error) {
 	return raw, nil
 }
 
-// PrivateKey reads a PEM PKCS#8 Ed25519 private key, as in MARKETPLACE_SIGNING_KEY.
+// PrivateKey reads a PEM PKCS#8 Ed25519 private key, as in MARKETPLACE_CATALOG_KEY and
+// MARKETPLACE_COMMUNITY_KEY.
 func PrivateKey(pemText string) (ed25519.PrivateKey, error) {
 	block, _ := pem.Decode([]byte(pemText))
 	if block == nil {

@@ -100,8 +100,8 @@ Each adapter has its own version. To release a changed adapter, increase only it
 `adapter.json` version and merge the change to `main`. [release.yml](.github/workflows/release.yml)
 then:
 
-1. Runs tests and verifies the previous release's `index.json.sig` with the trusted
-   release public key. It compares the previous release tag with the new commit.
+1. Runs tests and verifies the previous release's `index.json.sig2` with the catalog's
+   public key. It compares the previous release tag with the new commit.
 2. Requires a newer adapter version for changes to its image inputs. Documentation and
    tests alone need no bump. A change to shared server code or Go dependencies requires
    a version increase for every adapter whose Dockerfile copies them (not the telegram
@@ -117,15 +117,18 @@ Unrelated documentation and workflow changes do not publish a new catalog. An un
 previous release, invalid signature, unknown image input, or missing digest fails the
 release. Adapter removal needs a separate explicit process.
 
-`index.json.sig` is `base64(ed25519.Sign(key, <exact bytes of index.json>))`, the same
-format as the panel's release manifest, and the panel and the host check it with the same
-public key, `Z3wSIPBSaJxh5CsGO8eINI0aM0kyrQ46EcJSNeH85W8=`.
+`index.json.sig2` is `base64(ed25519.Sign(key, "mikan catalog v1\n" + <exact bytes of index.json>))`:
+the catalog's own key, in a context of its own, so a signature made for another kind of
+document never passes for the catalog. The panel and the host check it with the public key
+built into them, `Z4QfL07dI/IRReSe6Gr76UcxxPoy4i2GiClBv8RcNuo=` (mikan's
+`internal/release.CatalogKey`). Panels before 0.5.1.1 read only `index.json.sig`, by mikan's
+first release key, which is no longer published: they get no new catalog until they are updated.
 
 Before the first release the maintainer must:
 
-- add the repository secret **`MARKETPLACE_SIGNING_KEY`**: the PEM (PKCS#8) Ed25519
-  private key, **the same key as the panel's `RELEASE_SIGNING_KEY`**. The workflow refuses
-  to publish a catalog that this public key does not verify;
+- add the repository secret **`MARKETPLACE_CATALOG_KEY`**: the PEM (PKCS#8) Ed25519
+  private key of the public key above. The workflow refuses to publish a catalog that this
+  public key does not verify;
 - after the first push of each image, make the package `adapter-<id>` (`tool-<id>` for a
   tool) **public** in the
   organization's packages settings (GitHub creates new packages private, and the host pulls
@@ -135,7 +138,7 @@ Check a published catalog by hand:
 
 ```sh
 curl -fsSLO https://github.com/getmikan/marketplace/releases/latest/download/index.json
-curl -fsSLO https://github.com/getmikan/marketplace/releases/latest/download/index.json.sig
+curl -fsSLO https://github.com/getmikan/marketplace/releases/latest/download/index.json.sig2
 go run ./cmd/index verify index.json
 ```
 

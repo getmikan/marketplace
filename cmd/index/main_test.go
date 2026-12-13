@@ -8,6 +8,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"encoding/pem"
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -23,11 +24,9 @@ var (
 	digestB = "sha256:" + strings.Repeat("b", 64)
 )
 
-// throwawayKey sets MARKETPLACE_CATALOG_KEY to a fresh key, with no release key
-// (MARKETPLACE_SIGNING_KEY), and returns its public half.
+// throwawayKey sets MARKETPLACE_CATALOG_KEY to a fresh key and returns its public half.
 func throwawayKey(t *testing.T) string {
 	t.Helper()
-	t.Setenv("MARKETPLACE_SIGNING_KEY", "")
 	return keyIn(t, "MARKETPLACE_CATALOG_KEY")
 }
 
@@ -134,7 +133,7 @@ func TestSignVerifyRoundTrip(t *testing.T) {
 	}
 
 	// The signature is base64(ed25519.Sign(key, the catalog's context + the exact bytes)) in
-	// index.json.sig2, as the panel checks it; without the release key there is no .sig.
+	// index.json.sig2, as the panel checks it.
 	data, _ := os.ReadFile(file)
 	sig, _ := os.ReadFile(file + catalog.SigSuffix)
 	key, _ := catalog.Key(pub)
@@ -145,16 +144,13 @@ func TestSignVerifyRoundTrip(t *testing.T) {
 	if ed25519.Verify(key, data, raw) {
 		t.Fatal("the signature holds over the bytes alone")
 	}
-	if _, err := os.Stat(file + ".sig"); err == nil {
-		t.Fatal("index.json.sig without the release key")
-	}
 	idx, err := catalog.Open(data, string(sig), key)
 	if err != nil || idx.Version != 1 || len(idx.Adapters) != 7 || idx.Adapters[6].Digest != digestA || idx.Adapters[6].MinPanel != "0.4.3" ||
 		idx.Adapters[6].Category != "payments" || !bytes.Contains(data, []byte(`"category": "payments"`)) {
 		t.Fatalf("index: %v %+v", err, idx)
 	}
 
-	// The release key does not verify a throwaway signature.
+	// The catalog's own key does not verify a throwaway signature.
 	runFails(t, "bad signature", "verify", file)
 
 	// One changed byte, and it fails.
@@ -165,35 +161,35 @@ func TestSignVerifyRoundTrip(t *testing.T) {
 	runFails(t, "bad signature", "verify", "-key", pub, file)
 }
 
-// While MARKETPLACE_SIGNING_KEY is given, the release key's index.json.sig is made too, over
-// the bytes alone as the panels before 0.5.1.1 read it, and verify checks it with the
-// release key's public half; a catalog with only that signature still reads as a previous one.
-func TestLegacySignature(t *testing.T) {
+// The catalog is signed with its own key alone: MARKETPLACE_SIGNING_KEY, the release key that
+// signed index.json.sig for the panels before 0.5.1.1, is not read, and a catalog that has only
+// such a signature is neither a previous catalog nor a verified one, whoever signed it.
+func TestNoReleaseKeySignature(t *testing.T) {
 	pub := throwawayKey(t)
-	legacy := keyIn(t, "MARKETPLACE_SIGNING_KEY")
+	keyIn(t, "MARKETPLACE_SIGNING_KEY")
 	out := t.TempDir()
 	runOK(t, append([]string{"build", "-root", "../..", "-out", out}, digestFlags...)...)
 	file := filepath.Join(out, "index.json")
-	data, _ := os.ReadFile(file)
-	sig, err := os.ReadFile(file + ".sig")
+	if _, err := os.Stat(file + ".sig"); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("index.json.sig with MARKETPLACE_SIGNING_KEY set: %v", err)
+	}
+
+	data, err := os.ReadFile(file)
 	if err != nil {
-		t.Fatal("no index.json.sig with the release key given")
+		t.Fatal(err)
 	}
-	key, _ := catalog.Key(legacy)
-	if _, err := catalog.Verify(data, string(sig), key); err != nil {
-		t.Fatalf("index.json.sig: %v", err)
+	_, old, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
 	}
-	runOK(t, "verify", "-key", pub, "-legacy-key", legacy, file)
-	runFails(t, "index.json.sig", "verify", "-key", pub, file)
+	if err := os.WriteFile(file+".sig", []byte(base64.StdEncoding.EncodeToString(ed25519.Sign(old, data))+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.Remove(file + catalog.SigSuffix); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := readCatalog(file, pub, legacy); err != nil {
-		t.Fatalf("a catalog from before the catalog's key: %v", err)
-	}
-	if _, err := readCatalog(file, pub, ""); err == nil {
-		t.Fatal("a catalog without index.json.sig2 read without the release key")
-	}
+	runFails(t, "index.json.sig2", "plan", "-root", "../..", "-previous", file, "-base", "catalog-1-1", "-key", pub, "-out", filepath.Join(out, "plan.json"))
+	runFails(t, "index.json.sig2", "verify", "-key", pub, file)
 }
 
 func TestBuildRefuses(t *testing.T) {

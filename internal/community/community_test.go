@@ -30,13 +30,15 @@ func newKey(t *testing.T) (ed25519.PrivateKey, string) {
 	return priv, base64.StdEncoding.EncodeToString(pub)
 }
 
+// signed is an author's release file and its .sig: the author's signature over the file's bytes
+// alone, as a panel checks a third-party source.
 func signed(t *testing.T, doc any, priv ed25519.PrivateKey) ([]byte, []byte) {
 	t.Helper()
 	data, err := json.Marshal(doc)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return data, []byte(Sign(data, priv) + "\n")
+	return data, []byte(base64.StdEncoding.EncodeToString(ed25519.Sign(priv, data)) + "\n")
 }
 
 func TestParseDocUnsignedEntry(t *testing.T) {
@@ -143,13 +145,19 @@ func TestBuildSignVerify(t *testing.T) {
 		t.Fatalf("a revoked addon stays out: %+v", idx)
 	}
 	data, _ := json.Marshal(idx)
-	got, err := Verify(data, Sign(data, priv), priv.Public().(ed25519.PublicKey), nil)
+	pub := priv.Public().(ed25519.PublicKey)
+	got, err := Open(data, SignIn(data, priv), pub, nil)
 	if err != nil || len(got.Addons) != 1 {
-		t.Fatalf("verify: %v", err)
+		t.Fatalf("open: %v", err)
 	}
 	other, _ := newKey(t)
-	if _, err := Verify(data, Sign(data, other), priv.Public().(ed25519.PublicKey), nil); !errors.Is(err, ErrIndexSignature) {
+	if _, err := Open(data, SignIn(data, other), pub, nil); !errors.Is(err, ErrIndexSignature) {
 		t.Fatalf("another key: %v", err)
+	}
+	// The registry's signature covers its context: one over the bytes alone, as the release
+	// key's index.json.sig was, does not pass.
+	if _, err := Open(data, base64.StdEncoding.EncodeToString(ed25519.Sign(priv, data)), pub, nil); !errors.Is(err, ErrIndexSignature) {
+		t.Fatalf("a signature without the context: %v", err)
 	}
 	if _, err := Build([]Addon{addon("yookassa", "github.com/A/y", 9, "c")}, nil, []string{"yookassa"}, time.Now()); err == nil {
 		t.Fatal("an id of the catalog is taken")
