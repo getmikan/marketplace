@@ -1,0 +1,8 @@
+# zizmor (.github/workflows/lint.yml): every action, GitHub's own included, is pinned to a
+# commit, with the version it was in a comment beside it. A tag or a branch can be moved to
+# other code; a commit cannot.
+rules:
+  unpinned-uses:
+    config:
+      policies:
+        "*": hash-pin
