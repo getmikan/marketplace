@@ -1,0 +1,7 @@
+# What CI runs, the payment adapters and their shared server, and what builds and signs the
+# catalog: a pull request that touches any of them asks the maintainer for a review.
+/.github/ @Miroshka000
+/payments/ @Miroshka000
+/internal/adapter/ @Miroshka000
+/cmd/index/ @Miroshka000
+/internal/catalog/ @Miroshka000

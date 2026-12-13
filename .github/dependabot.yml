@@ -1,0 +1,48 @@
+# The workflows pin every action to a commit and the Dockerfiles every base image to a
+# digest; a pin does not move on its own, so dependabot proposes the new commit or digest
+# (and the version beside it) weekly. The Go modules are watched too, though the code uses
+# the standard library alone so far. Minor and patch updates come grouped, a major one in
+# its own pull request.
+#
+# A new base image is a new image of every package whose Dockerfile has it: before merging,
+# raise the version in each of their adapter.json files, or the release plan (cmd/index
+# plan) refuses the catalog. The telegram tool's version is the mikan release it builds, so
+# its base images move with the next release of the bot, in a pull request of their own.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      actions:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+  # A new digest under the same tag has no semver type, and a group limited to minor and
+  # patch leaves it to pull requests of its own: the image groups take every update.
+  - package-ecosystem: docker
+    directories: ["/payments/*"]
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      payments:
+        patterns: ["*"]
+  - package-ecosystem: docker
+    directories: ["/tools/*"]
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      tools:
+        patterns: ["*"]
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      go:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]

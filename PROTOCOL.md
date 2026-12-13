@@ -203,7 +203,7 @@ The panel offers the adapters listed in `index.json`, published with every catal
 of [getmikan/marketplace](https://github.com/getmikan/marketplace):
 
 - `https://github.com/getmikan/marketplace/releases/latest/download/index.json`
-- `https://github.com/getmikan/marketplace/releases/latest/download/index.json.sig`
+- `https://github.com/getmikan/marketplace/releases/latest/download/index.json.sig2`
 
 ```json
 {
@@ -238,11 +238,10 @@ of [getmikan/marketplace](https://github.com/getmikan/marketplace):
 - `min_panel`: the oldest panel version that may install it.
 - An adapter whose `protocol` the panel does not know is not offered.
 
-`index.json.sig` is `base64(ed25519.Sign(key, <the exact bytes of index.json>))`, signed
-with the mikan release key, the same key as the panel's release manifest. The panel and the
-host verify it with the public key built into them,
-`Z3wSIPBSaJxh5CsGO8eINI0aM0kyrQ46EcJSNeH85W8=` (raw Ed25519, base64), before they parse
-the file.
+`index.json.sig2` is `base64(ed25519.Sign(key, "mikan catalog v1\n" + <the exact bytes of index.json>))`,
+signed with the catalog's own key in the catalog's context. The panel and the host verify it
+with the public key built into them, `Z4QfL07dI/IRReSe6Gr76UcxxPoy4i2GiClBv8RcNuo=` (raw
+Ed25519, base64), before they parse the file.
 
 ## A minimal adapter
 

@@ -2,6 +2,12 @@ name: release
 
 # A merged change on main publishes a signed catalog under an automatic tag.
 # Adapter image tags come from each adapter.json; only changed images are pushed.
+#
+# Every action is pinned to a commit (the comment is the version it was), and binfmt and
+# buildkit to a digest; dependabot (.github/dependabot.yml) proposes the new commits. Each
+# job has the permissions it needs and no more. No job takes a cache from setup-go
+# (cache: false) or setup-qemu-action (cache-image: false): a cache another run wrote could
+# put its files into what the catalog signs and publishes.
 on:
   push:
     branches: [main]
@@ -11,24 +17,26 @@ concurrency:
   group: marketplace-release-main
   cancel-in-progress: false
 
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
   test:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
     outputs:
       adapters: ${{ steps.plan.outputs.adapters }}
       changed: ${{ steps.plan.outputs.changed }}
-      resign: ${{ steps.plan.outputs.resign }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           fetch-depth: 0
-      - uses: actions/setup-go@v6
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
         with:
           go-version-file: go.mod
+          cache: false
       - run: |
           unformatted="$(gofmt -l .)"
           if [ -n "$unformatted" ]; then echo "$unformatted"; exit 1; fi
@@ -41,18 +49,15 @@ jobs:
           base="$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)"
           test -n "$base"
           mkdir previous
-          # index.json with its signatures: .sig2 by the catalog's key, and .sig by the release
-          # key (a catalog from before the catalog's key has only that one).
-          gh release download "$base" --repo "$GITHUB_REPOSITORY" --pattern 'index.json*' --dir previous
+          gh release download "$base" --repo "$GITHUB_REPOSITORY" --pattern index.json --pattern index.json.sig2 --dir previous
           go run ./cmd/index plan -previous previous/index.json -base "$base" -out plan.json > /dev/null
       - id: plan
         run: |
-          echo "adapters=$(jq -c .build plan.json)" >> "$GITHUB_OUTPUT"
-          echo "changed=$(jq '.build | length > 0' plan.json)" >> "$GITHUB_OUTPUT"
-          # A catalog from before the catalog's key has no index.json.sig2: it is published once
-          # again, signed so, though no adapter changed (mikan 0.5.1.1 reads only that one).
-          if [ -f previous/index.json.sig2 ]; then echo "resign=false"; else echo "resign=true"; fi >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@v4
+          {
+            echo "adapters=$(jq -c .build plan.json)"
+            echo "changed=$(jq '.build | length > 0' plan.json)"
+          } >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: release-plan
           path: plan.json
@@ -64,7 +69,7 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: read
-      packages: write
+      packages: write # pushes the images to ghcr.io
     strategy:
       fail-fast: false
       matrix:
@@ -72,28 +77,38 @@ jobs:
     env:
       DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
     steps:
-      - uses: actions/checkout@v5
-      # Docker Hub limits anonymous pulls per runner address; with the secrets binfmt,
-      # buildkit and the base images are pulled as an account.
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      # binfmt, buildkit and the base images come through Google's Docker Hub mirror;
+      # whatever still falls back to Docker Hub, which limits anonymous pulls per runner
+      # address, is pulled as the account.
       - if: env.DOCKERHUB_USERNAME != ''
-        uses: docker/login-action@v3
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
         with:
           username: ${{ env.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
-      - uses: docker/setup-qemu-action@v3
-      - uses: docker/setup-buildx-action@v3
+      # binfmt runs privileged and buildkit builds the images whose digests the catalog
+      # signs: both by digest, the version beside it. dependabot does not look into `with:`,
+      # so a new one is pinned here by hand (docker buildx imagetools inspect <image>:<tag>).
+      - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3.7.0
         with:
+          image: mirror.gcr.io/tonistiigi/binfmt:qemu-v10.2.3@sha256:400a4873b838d1b89194d982c45e5fb3cda4593fbfd7e08a02e76b03b21166f0
+          cache-image: false
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+        with:
+          driver-opts: image=mirror.gcr.io/moby/buildkit:v0.35.2@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c
           # Base images through Google's Docker Hub mirror, Docker Hub itself when it fails.
           buildkitd-config-inline: |
             [registry."docker.io"]
               mirrors = ["mirror.gcr.io"]
-      - uses: docker/login-action@v3
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - id: build
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         env:
           DOCKER_BUILD_RECORD_UPLOAD: false
         with:
@@ -114,50 +129,47 @@ jobs:
         run: |
           mkdir digests
           printf '%s' "$DIGEST" > "digests/$ADAPTER"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: digest-${{ matrix.adapter.id }}
           path: digests/${{ matrix.adapter.id }}
           retention-days: 1
 
+  # Only once every changed image is pushed: with nothing to build the image job is skipped,
+  # and so is this one.
   publish:
     needs: [test, image]
-    if: >-
-      always() && needs.test.result == 'success' &&
-      (needs.test.outputs.changed == 'true' && needs.image.result == 'success' ||
-       needs.test.outputs.changed != 'true' && needs.test.outputs.resign == 'true')
     runs-on: ubuntu-24.04
+    # MARKETPLACE_CATALOG_KEY is a secret of the environment catalog, which deploys from main
+    # only and has a required reviewer: every publication of the catalog waits for approval.
+    environment: catalog
     permissions:
-      contents: write
+      contents: write # creates the catalog's release
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-go@v6
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
         with:
           go-version-file: go.mod
-      - uses: actions/download-artifact@v4
+          cache: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: release-plan
-      - uses: actions/download-artifact@v4
-        if: needs.test.outputs.changed == 'true'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           path: digests
           pattern: digest-*
           merge-multiple: true
       - name: Build and verify signed catalog
         env:
-          # The catalog's own key signs index.json.sig2. The release key signs index.json.sig
-          # for the panels before mikan 0.5.1.1 until this secret is removed.
           MARKETPLACE_CATALOG_KEY: ${{ secrets.MARKETPLACE_CATALOG_KEY }}
-          MARKETPLACE_SIGNING_KEY: ${{ secrets.MARKETPLACE_SIGNING_KEY }}
         run: |
           args=()
-          # Nothing was built when only the signature is new: every digest comes from the plan.
-          if [ -d digests ]; then
-            for f in digests/*; do
-              test -f "$f"
-              args+=(-digest "$(basename "$f")=$(cat "$f")")
-            done
-          fi
+          for f in digests/*; do
+            test -f "$f"
+            args+=(-digest "$(basename "$f")=$(cat "$f")")
+          done
           go run ./cmd/index build -plan plan.json "${args[@]}" -out dist
           go run ./cmd/index verify dist/index.json
       - name: Publish catalog
@@ -165,8 +177,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="catalog-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
-          files=(dist/index.json dist/index.json.sig2)
-          if [ -f dist/index.json.sig ]; then files+=(dist/index.json.sig); fi
           gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "Catalog $tag" --latest --generate-notes \
-            "${files[@]}"
+            dist/index.json dist/index.json.sig2

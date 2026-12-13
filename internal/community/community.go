@@ -2,8 +2,9 @@
 // addons of third-party authors, which mikan lists and does not vouch for. The registry holds
 // a snapshot of each one, addons/<owner>/<id>.json, taken from the latest release of the
 // author's repository by the indexer (cmd/community), and revoked.json, the addons mikan took
-// out by hand. index.json is all of them in one file, signed with the catalog's key: the panel
-// reads it as it reads the catalog and never goes to the authors' hosts for it.
+// out by hand. index.json is all of them in one file, signed with the registry's own key
+// (PublicKey): the panel reads it as it reads the catalog and never goes to the authors' hosts
+// for it.
 //
 // An author's release carries what a panel reads from a third-party source (mikan's
 // internal/panel/addons/sources.go): mikan-addon.json, one entry or {title, key, adapters},
@@ -453,26 +454,11 @@ const PublicKey = "BKCw8Uf/qo3xSrYL+jwWyEThn/PXxHh0FiJvLDowmdc="
 // internal/release.CommunityContext).
 const Context = "mikan community v1\n"
 
-// Sign is the base64 Ed25519 signature of the file, the contents of index.json.sig: the release
-// key's, for the panels before 0.5.1.1.
-func Sign(data []byte, key ed25519.PrivateKey) string { return catalog.Sign(data, key) }
-
 // SignIn is the registry's signature of the file in its context, the contents of
 // index.json.sig2.
 func SignIn(data []byte, key ed25519.PrivateKey) string { return catalog.SignIn(Context, data, key) }
 
 var ErrIndexSignature = errors.New("community: bad signature")
-
-// Verify checks the release key's signature over the exact bytes of index.json
-// (index.json.sig), then the index.
-func Verify(data []byte, sig string, pub ed25519.PublicKey, official []string) (Index, error) {
-	var idx Index
-	raw, err := base64.StdEncoding.DecodeString(strings.TrimSpace(sig))
-	if err != nil || len(pub) != ed25519.PublicKeySize || !ed25519.Verify(pub, data, raw) {
-		return idx, ErrIndexSignature
-	}
-	return decodeIndex(data, official)
-}
 
 // Open checks the registry's signature (index.json.sig2) over the exact bytes of index.json in
 // its context, then the index.
@@ -480,11 +466,6 @@ func Open(data []byte, sig string, pub ed25519.PublicKey, official []string) (In
 	if catalog.VerifyIn(Context, data, sig, pub) != nil {
 		return Index{}, ErrIndexSignature
 	}
-	return decodeIndex(data, official)
-}
-
-// decodeIndex reads a signed index and checks it.
-func decodeIndex(data []byte, official []string) (Index, error) {
 	var idx Index
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.DisallowUnknownFields()
