@@ -11,6 +11,10 @@ catalog the panel installs them from. They come in packages:
   [PROTOCOL-v2.md](PROTOCOL-v2.md): they call the panel's API for addons with the
   permissions the admin approved, and a bot works through the panel's Bot API proxy.
 
+A panel reads this catalog from 0.5.2.0 on (0.5.1.1-rc.12 among the betas): that is the
+oldest panel any addon here installs on, whatever older one is named below (see
+[Releases and signing](#releases-and-signing)).
+
 ## Tools
 
 | id | | Kind |
@@ -92,7 +96,8 @@ curl -H 'Authorization: Bearer test' http://127.0.0.1:41873/v1/info
    - `Dockerfile`: copy one of the existing ones and change the id.
    - `README.md`: the settings, where to find them, the webhook setup.
 3. Open a pull request. CI runs gofmt, vet, the tests and builds the image for amd64 and
-   arm64; `go run ./cmd/index list` checks every `adapter.json`.
+   arm64; `go run ./cmd/index list` checks every `adapter.json`, and the release plan from
+   the last catalog (`plan`) that a changed adapter has a new version.
 
 ## Releases and signing
 
@@ -111,9 +116,10 @@ then:
 3. Builds and pushes only changed images for amd64 and arm64, each tagged with its own
    adapter version (also passed to the build as `VERSION`). Unchanged image digests come
    from the verified previous catalog.
-4. Waits for the maintainer's approval in the `catalog` environment, then signs a new
-   complete catalog and publishes it under an automatic `catalog-<run>-<attempt>` tag. The
-   panel reads `releases/latest/download/index.json`.
+4. Waits for the maintainer's approval in the `catalog` environment, within 30 days (GitHub
+   fails the job after that), then signs a new complete catalog and publishes it under an
+   automatic `catalog-<run>-<attempt>` tag. The panel reads
+   `releases/latest/download/index.json`.
 
 Unrelated documentation and workflow changes do not publish a new catalog. An unavailable
 previous release, invalid signature, unknown image input, or missing digest fails the
@@ -123,8 +129,10 @@ release. Adapter removal needs a separate explicit process.
 the catalog's own key, in a context of its own, so a signature made for another kind of
 document never passes for the catalog. The panel and the host check it with the public key
 built into them, `Z4QfL07dI/IRReSe6Gr76UcxxPoy4i2GiClBv8RcNuo=` (mikan's
-`internal/release.CatalogKey`). Panels before 0.5.1.1 read only `index.json.sig`, by mikan's
-first release key, which is no longer published: they get no new catalog until they are updated.
+`internal/release.CatalogKey`). Panels before 0.5.2.0 (before 0.5.1.1-rc.12 among the betas)
+read only `index.json.sig`, signed by mikan's first release key, which is no longer published:
+they cannot read the catalog at all, so installing or updating an addon fails (installed ones
+keep running) until the panel is updated.
 
 The repository needs:
 

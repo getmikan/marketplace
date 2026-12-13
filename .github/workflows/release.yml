@@ -5,9 +5,10 @@ name: release
 #
 # Every action is pinned to a commit (the comment is the version it was), and binfmt and
 # buildkit to a digest; dependabot (.github/dependabot.yml) proposes the new commits. Each
-# job has the permissions it needs and no more. No job takes a cache from setup-go
-# (cache: false) or setup-qemu-action (cache-image: false): a cache another run wrote could
-# put its files into what the catalog signs and publishes.
+# job has the permissions it needs and no more. No job takes a cache: not setup-go's
+# (cache: false), not setup-qemu-action's (cache-image: false), and the images are built
+# without the GitHub cache of layers that ci.yml writes (no cache-from): a cache another run
+# wrote could put its files into what the catalog signs and publishes.
 on:
   push:
     branches: [main]
@@ -57,11 +58,13 @@ jobs:
             echo "adapters=$(jq -c .build plan.json)"
             echo "changed=$(jq '.build | length > 0' plan.json)"
           } >> "$GITHUB_OUTPUT"
+      # publish reads the plan and the digests once the catalog is approved, which GitHub waits
+      # for up to 30 days: they are kept as long as a run may last, 35 days.
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: release-plan
           path: plan.json
-          retention-days: 1
+          retention-days: 35
 
   image:
     needs: test
@@ -120,8 +123,6 @@ jobs:
           build-args: VERSION=${{ matrix.adapter.version }}
           push: true
           tags: ${{ matrix.adapter.image }}:${{ matrix.adapter.version }}
-          cache-from: type=gha,scope=${{ matrix.adapter.id }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.adapter.id }}
       - name: Record digest
         env:
           ADAPTER: ${{ matrix.adapter.id }}
@@ -133,7 +134,7 @@ jobs:
         with:
           name: digest-${{ matrix.adapter.id }}
           path: digests/${{ matrix.adapter.id }}
-          retention-days: 1
+          retention-days: 35 # as the plan's
 
   # Only once every changed image is pushed: with nothing to build the image job is skipped,
   # and so is this one.

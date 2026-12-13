@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/getmikan/marketplace/internal/catalog"
 	"github.com/getmikan/marketplace/internal/community"
@@ -185,7 +186,7 @@ func TestCell(t *testing.T) {
 
 // The official catalog's ids come only from a catalog under its own signature, index.json.sig2
 // by the catalog's key: index.json.sig, the release key's signature for the panels before
-// 0.5.1.1, is not looked at, and a .sig2 by another key is refused.
+// 0.5.2.0, is not looked at, and a .sig2 by another key is refused.
 func TestOfficialIDsNeedTheCatalogsSignature(t *testing.T) {
 	_, other, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
@@ -207,5 +208,44 @@ func TestOfficialIDsNeedTheCatalogsSignature(t *testing.T) {
 	write(file+catalog.SigSuffix, []byte(catalog.SignIn(catalog.Context, data, other)+"\n"))
 	if _, err := officialIDs(context.Background(), file); !errors.Is(err, catalog.ErrSignature) {
 		t.Fatalf("index.json.sig2 by another key: %v", err)
+	}
+}
+
+// verify, which the registry's sync.yml runs on what it publishes, checks index.json.sig2
+// alone: an index.json.sig beside it is not looked at, and without the .sig2 the index does
+// not verify.
+func TestVerifyReadsOnlySig2(t *testing.T) {
+	pub, priv, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	idx, err := community.Build(nil, nil, nil, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := json.MarshalIndent(idx, "", "  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(t.TempDir(), "index.json")
+	for name, content := range map[string]string{
+		file:                     string(data),
+		file + catalog.SigSuffix: community.SignIn(data, priv) + "\n",
+		file + ".sig":            "not a signature\n",
+	} {
+		if err := os.WriteFile(name, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	args := []string{"verify", "-key", base64.StdEncoding.EncodeToString(pub), file}
+	var out bytes.Buffer
+	if err := run(context.Background(), args, &out); err != nil {
+		t.Fatalf("index.json.sig2 with an index.json.sig beside it: %v", err)
+	}
+	if err := os.Remove(file + catalog.SigSuffix); err != nil {
+		t.Fatal(err)
+	}
+	if err := run(context.Background(), args, &out); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("index.json.sig alone: %v, want index.json.sig2 missing", err)
 	}
 }

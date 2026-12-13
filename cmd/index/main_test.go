@@ -162,7 +162,7 @@ func TestSignVerifyRoundTrip(t *testing.T) {
 }
 
 // The catalog is signed with its own key alone: MARKETPLACE_SIGNING_KEY, the release key that
-// signed index.json.sig for the panels before 0.5.1.1, is not read, and a catalog that has only
+// signed index.json.sig for the panels before 0.5.2.0, is not read, and a catalog that has only
 // such a signature is neither a previous catalog nor a verified one, whoever signed it.
 func TestNoReleaseKeySignature(t *testing.T) {
 	pub := throwawayKey(t)
