@@ -1,0 +1,29 @@
+name: 💡 New payment method or addon
+description: Ask for a payment provider or a tool the catalog does not have yet
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: Payment methods are taken only into this official catalog, never into the community registry. To write one yourself, start with [PROTOCOL.md](https://github.com/getmikan/marketplace/blob/main/PROTOCOL.md).
+  - type: checkboxes
+    id: search
+    attributes:
+      label: Before you submit
+      options:
+        - label: I searched the [existing issues](https://github.com/getmikan/marketplace/issues?q=is%3Aissue) and found nothing like this.
+          required: true
+  - type: input
+    id: provider
+    attributes:
+      label: Provider or tool
+      description: Its name and website.
+      placeholder: Example Pay, https://example.com
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: What it should do
+      description: For a payment provider, its payment methods and currencies and a link to its API documentation (webhooks, refunds).
+    validations:
+      required: true
