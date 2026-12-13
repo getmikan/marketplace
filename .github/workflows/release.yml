@@ -60,7 +60,7 @@ jobs:
           } >> "$GITHUB_OUTPUT"
       # publish reads the plan and the digests once the catalog is approved, which GitHub waits
       # for up to 30 days: they are kept as long as a run may last, 35 days.
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-plan
           path: plan.json
@@ -130,7 +130,7 @@ jobs:
         run: |
           mkdir digests
           printf '%s' "$DIGEST" > "digests/$ADAPTER"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: digest-${{ matrix.adapter.id }}
           path: digests/${{ matrix.adapter.id }}
