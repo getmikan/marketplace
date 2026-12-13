@@ -1,0 +1,11 @@
+{
+  "id": "tribute",
+  "category": "payments",
+  "name": {"ru": "Tribute", "en": "Tribute"},
+  "description": {"ru": "Карты, СБП, Wallet и звёзды через Tribute в Telegram", "en": "Cards, SBP, Wallet and Stars through Tribute in Telegram"},
+  "version": "1.0.0",
+  "protocol": 1,
+  "image": "ghcr.io/getmikan/adapter-tribute",
+  "min_panel": "0.5.4.0",
+  "homepage": "https://github.com/getmikan/marketplace/tree/main/payments/tribute"
+}
