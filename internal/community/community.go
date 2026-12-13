@@ -417,10 +417,13 @@ func (idx Index) Check(official []string) error {
 	return nil
 }
 
-// RevokedFor is the revocation that covers the addon, if any.
+// RevokedFor is the revocation that covers the addon, if any: by its id, or by its repository.
+// Either may be "" (the sync asks of a repository alone, or of an id alone), and "" matches
+// nothing: a revocation by repository has no id, and must not cover every other repository
+// (the panel's Community.RevokedFor).
 func (idx Index) RevokedFor(a Addon) (Revoked, bool) {
 	for _, r := range idx.Revoked {
-		if r.ID == a.ID || r.Repo != "" && strings.EqualFold(r.Repo, a.Repo) {
+		if a.ID != "" && r.ID == a.ID || a.Repo != "" && r.Repo != "" && strings.EqualFold(r.Repo, a.Repo) {
 			return r, true
 		}
 	}

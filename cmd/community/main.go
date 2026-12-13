@@ -3,7 +3,9 @@
 //
 //	GITHUB_TOKEN=… community sync -root registry -registry getmikan/marketplace-community -base <sha> [-dry-run]
 //	    reads again the repositories the registry has, finds new ones by the mikan-addon
-//	    topic, commits what may go in by itself to main and opens a pull request for the rest
+//	    topic, commits what may go in by itself to main, opens a pull request for the rest
+//	    and brings the open ones up to the authors' latest releases; it says what it made of
+//	    every repository, in the log and in the run's summary (GITHUB_STEP_SUMMARY)
 //	community check -root registry
 //	    checks every snapshot and revoked.json
 //	MARKETPLACE_COMMUNITY_KEY="$(cat community.pem)" community build -root registry -out dist
@@ -23,7 +25,6 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
@@ -98,20 +99,10 @@ func officialIDs(ctx context.Context, src string) ([]string, error) {
 	return ids, nil
 }
 
+// fetch reads a public URL, again after a failure that passes (a 504 of GitHub's must not cost
+// a run).
 func fetch(ctx context.Context, url string, limit int64) ([]byte, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
-	if err != nil {
-		return nil, err
-	}
-	resp, err := (&http.Client{Timeout: 30 * time.Second}).Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("%s: HTTP %d", url, resp.StatusCode)
-	}
-	return io.ReadAll(io.LimitReader(resp.Body, limit))
+	return community.NewGitHub("", "").Fetch(ctx, url, limit)
 }
 
 // source is what the sync reads from GitHub; *community.GitHub is it, the tests have their own.
@@ -120,9 +111,10 @@ type source interface {
 	RepoByID(ctx context.Context, id int64) (*community.Repo, error)
 	Release(ctx context.Context, fullName string) (file, sig []byte, err error)
 	Downloads(ctx context.Context, fullName, image string) (int, error)
-	OpenBranches(ctx context.Context) ([]string, error)
+	PullRequests(ctx context.Context) (community.PullRequests, error)
 	CommitMain(ctx context.Context, base, message string, files community.Change) (string, error)
 	OpenReview(ctx context.Context, base string, r community.Review) error
+	RefreshReview(ctx context.Context, base string, number int, r community.Review) (bool, error)
 }
 
 func syncCmd(ctx context.Context, args []string, out io.Writer) error {
@@ -142,15 +134,28 @@ func syncCmd(ctx context.Context, args []string, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	return sync(ctx, community.NewGitHub(os.Getenv("GITHUB_TOKEN"), *registry), *root, *base, official, *dry, time.Now().Unix(), out)
+	var summary io.Writer
+	if path := os.Getenv("GITHUB_STEP_SUMMARY"); path != "" {
+		f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+		if err != nil {
+			return err
+		}
+		defer f.Close()
+		summary = f
+	}
+	return sync(ctx, community.NewGitHub(os.Getenv("GITHUB_TOKEN"), *registry), *root, *base, official, *dry, time.Now().Unix(), out, summary)
 }
 
-func sync(ctx context.Context, gh source, root, base string, official []string, dry bool, now int64, out io.Writer) error {
+// sync makes one run. Only a failure to read what the run goes by, or to commit to main, fails
+// it: a pull request that could not be opened or brought up to date is told in the log and
+// the summary and tried again by the next run, and does not hold back the publishing of what
+// went to main.
+func sync(ctx context.Context, gh source, root, base string, official []string, dry bool, now int64, out, summary io.Writer) error {
 	addons, revoked, err := community.Load(root)
 	if err != nil {
 		return err
 	}
-	open, err := gh.OpenBranches(ctx)
+	prs, err := gh.PullRequests(ctx)
 	if err != nil {
 		return err
 	}
@@ -164,8 +169,8 @@ func sync(ctx context.Context, gh source, root, base string, official []string, 
 			rd.Doc, err = community.ParseDoc(file, sig, pin)
 		}
 		if err != nil {
+			// The plan says it, with every other repository's outcome.
 			rd.Err = err
-			fmt.Fprintf(out, "skip %s: %v\n", r.FullName, err)
 			return rd
 		}
 		// A count that cannot be had this run is left out: the snapshot keeps the one it had.
@@ -191,7 +196,6 @@ func sync(ctx context.Context, gh source, root, base string, official []string, 
 		r, err := gh.RepoByID(ctx, a.RepoID)
 		if err != nil {
 			// The API failing says nothing of the repository: it stays as it is.
-			fmt.Fprintf(out, "skip %s: %v\n", a.Repo, err)
 			known[a.RepoID] = community.Read{Repo: &community.Repo{ID: a.RepoID, FullName: strings.TrimPrefix(a.Repo, "github.com/")}, Err: err}
 			continue
 		}
@@ -208,18 +212,26 @@ func sync(ctx context.Context, gh source, root, base string, official []string, 
 		}
 		found[r.ID] = read(&r, "")
 	}
-	p := community.MakePlan(community.State{Addons: addons, Revoked: revoked, Official: official, OpenPRs: open}, known, found, now)
-	for _, n := range p.Notes {
-		fmt.Fprintln(out, n)
+	p := community.MakePlan(community.State{Addons: addons, Revoked: revoked, Official: official, PRs: prs}, known, found, now)
+	for _, o := range p.Outcomes {
+		if o.Skip {
+			fmt.Fprintf(out, "skip %s: %s\n", o.Repo, o.Text)
+		} else {
+			fmt.Fprintf(out, "%s: %s\n", o.Repo, o.Text)
+		}
 	}
 	for _, r := range p.Reviews {
-		fmt.Fprintf(out, "review %s: %s (%d files)\n", r.Branch, r.Title, len(r.Files))
+		if r.PR != 0 {
+			fmt.Fprintf(out, "review %s: #%d, %s (%d files)\n", r.Branch, r.PR, r.Title, len(r.Files))
+		} else {
+			fmt.Fprintf(out, "review %s: %s (%d files)\n", r.Branch, r.Title, len(r.Files))
+		}
 	}
 	if dry {
 		for _, path := range sortedPaths(p.Commit) {
 			fmt.Fprintf(out, "commit %s\n", path)
 		}
-		return nil
+		return summarize(summary, p, true, nil)
 	}
 	var errs []error
 	if len(p.Commit) > 0 {
@@ -231,14 +243,77 @@ func sync(ctx context.Context, gh source, root, base string, official []string, 
 			fmt.Fprintf(out, "committed %s\n", sha)
 		}
 	}
+	var failed []string
 	for _, r := range p.Reviews {
 		// A review is cut from the commit the run read: the sync commit, if any, is not in it,
 		// and touches other files.
-		if err := gh.OpenReview(ctx, base, r); err != nil {
-			errs = append(errs, fmt.Errorf("review %s: %w", r.Branch, err))
+		if r.PR == 0 {
+			err = gh.OpenReview(ctx, base, r)
+		} else {
+			var changed bool
+			if changed, err = gh.RefreshReview(ctx, base, r.PR, r); changed {
+				fmt.Fprintf(out, "refreshed #%d: %s\n", r.PR, r.Title)
+			}
+		}
+		if err != nil {
+			line := fmt.Sprintf("review %s: %v", r.Branch, err)
+			failed = append(failed, line)
+			// A warning on the run's page; the next run tries again.
+			fmt.Fprintf(out, "::warning title=community sync::%s\n", escapeCommand(line))
 		}
 	}
-	return errors.Join(errs...)
+	return errors.Join(append(errs, summarize(summary, p, false, failed))...)
+}
+
+// escapeCommand makes a line safe as the message of a workflow command (::warning::).
+func escapeCommand(s string) string {
+	return strings.NewReplacer("%", "%25", "\r", "%0D", "\n", "%0A").Replace(s)
+}
+
+// summarize writes the run's summary for its page on GitHub: a table of what the run made of
+// every repository, for an author who wants to know why theirs is not in without reading the
+// log. Nothing when there is no summary to write to.
+func summarize(w io.Writer, p community.Plan, dry bool, failed []string) error {
+	if w == nil {
+		return nil
+	}
+	var b strings.Builder
+	b.WriteString("### Community sync")
+	if dry {
+		b.WriteString(" (dry run: nothing was changed)")
+	}
+	b.WriteString("\n\n")
+	if len(p.Outcomes) == 0 {
+		b.WriteString("No repository has the topic `" + community.Topic + "`.\n")
+	} else {
+		b.WriteString("| repository | what the run made of it |\n|---|---|\n")
+		for _, o := range p.Outcomes {
+			text := cell(o.Text)
+			if o.Skip {
+				text = "**skipped**: " + text
+			}
+			fmt.Fprintf(&b, "| [%s](https://github.com/%s) | %s |\n", cell(o.Repo), o.Repo, text)
+		}
+	}
+	if len(p.Notes) > 0 {
+		b.WriteString("\nCommitted to main:\n")
+		for _, n := range p.Notes {
+			fmt.Fprintf(&b, "- %s\n", cell(n))
+		}
+	}
+	if len(failed) > 0 {
+		b.WriteString("\nFailed, tried again by the next run:\n")
+		for _, f := range failed {
+			fmt.Fprintf(&b, "- %s\n", cell(f))
+		}
+	}
+	_, err := io.WriteString(w, b.String())
+	return err
+}
+
+// cell is text in a table cell of the summary: one line, no column break, no HTML.
+func cell(s string) string {
+	return strings.NewReplacer("|", "\\|", "\r", " ", "\n", " ", "&", "&amp;", "<", "&lt;", ">", "&gt;").Replace(s)
 }
 
 func sortedPaths(c community.Change) []string {

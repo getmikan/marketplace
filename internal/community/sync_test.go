@@ -51,9 +51,116 @@ func TestPlanSkipsNewRepositories(t *testing.T) {
 		4: {Repo: repo(4, "D/d"), Doc: doc("", e)},
 		5: {Repo: repo(5, "E/e"), Err: ErrNoRelease},
 	}
-	st := State{OpenPRs: []string{Branch(3)}, Revoked: []Revoked{{Repo: "github.com/d/D", Reason: "x", At: "2026-10-14"}}}
-	if p := MakePlan(st, nil, found, 1); len(p.Reviews) != 0 || len(p.Commit) != 0 {
-		t.Fatalf("archived, noindex, a pull request open, revoked, no release: %+v", p.Reviews)
+	st := State{PRs: PullRequests{Open: map[string]int{Branch(3): 9}}, Revoked: []Revoked{{Repo: "github.com/d/D", Reason: "x", At: "2026-10-14"}}}
+	p := MakePlan(st, nil, found, 1)
+	if len(p.Commit) != 0 || len(p.Reviews) != 1 || p.Reviews[0].PR != 9 {
+		t.Fatalf("archived, noindex, revoked, no release: nothing; a pull request open: brought up to date: %+v", p.Reviews)
+	}
+	// Each one is told, and why.
+	want := map[string]string{
+		"A/a": "skip: the repository is archived",
+		"B/b": "skip: the repository has the topic noindex",
+		"C/c": "#9 waits for a maintainer",
+		"D/d": "skip: revoked: x",
+		"E/e": "skip: " + ErrNoRelease.Error(),
+	}
+	if got := outcomes(p); !equalMaps(got, want) {
+		t.Fatalf("outcomes:\n%v\nwant\n%v", got, want)
+	}
+}
+
+// outcomes is a plan's word on each repository, "skip: " before a skip.
+func outcomes(p Plan) map[string]string {
+	out := map[string]string{}
+	for _, o := range p.Outcomes {
+		if _, twice := out[o.Repo]; twice {
+			out[o.Repo] = "TWICE"
+			continue
+		}
+		out[o.Repo] = o.Text
+		if o.Skip {
+			out[o.Repo] = "skip: " + o.Text
+		}
+	}
+	return out
+}
+
+func equalMaps(a, b map[string]string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for k, v := range a {
+		if b[k] != v {
+			return false
+		}
+	}
+	return true
+}
+
+// A repository revoked by name keeps that repository out, and no other: a revocation by
+// repository has no id, and an empty id is no match.
+func TestPlanRevokedRepositoryOnly(t *testing.T) {
+	e := addon("hello", "", 0, "a").Entry
+	other := addon("other", "", 0, "b").Entry
+	found := map[int64]Read{1: {Repo: repo(1, "Bad/one"), Doc: doc("", e)}, 2: {Repo: repo(2, "Good/two"), Doc: doc("", other)}}
+	st := State{Revoked: []Revoked{{Repo: "github.com/bad/ONE", Reason: "stolen code", At: "2026-12-13"}}}
+	p := MakePlan(st, nil, found, 1)
+	if len(p.Reviews) != 1 || p.Reviews[0].Branch != Branch(2) {
+		t.Fatalf("only the revoked repository is out: %+v", p.Reviews)
+	}
+	if got := outcomes(p)["Bad/one"]; got != "skip: revoked: stolen code" {
+		t.Fatalf("told: %q", got)
+	}
+	// And an id revoked alone covers that id in any repository, not the repository's others.
+	st = State{Revoked: []Revoked{{ID: "hello", Reason: "malware", At: "2026-12-13"}}}
+	p = MakePlan(st, nil, map[int64]Read{1: {Repo: repo(1, "Bad/one"), Doc: doc("", e, other)}}, 1)
+	if len(p.Reviews) != 1 || len(p.Reviews[0].Files) != 1 || p.Reviews[0].Files["addons/bad/other.json"] == nil {
+		t.Fatalf("revoked by id: %+v", p.Reviews)
+	}
+}
+
+// A pull request closed unmerged with the label is a no: the repository gets no pull request
+// again, until the label comes off or the pull request is reopened. Closed without the label,
+// it is opened again.
+func TestPlanRejected(t *testing.T) {
+	e := addon("hello", "", 0, "a").Entry
+	found := map[int64]Read{7: {Repo: repo(7, "Author/hello"), Doc: doc("", e)}}
+	p := MakePlan(State{PRs: PullRequests{Rejected: map[string]int{Branch(7): 4}}}, nil, found, 1)
+	if len(p.Reviews) != 0 || len(p.Outcomes) != 1 || !p.Outcomes[0].Skip || !strings.Contains(p.Outcomes[0].Text, "turned down in #4") {
+		t.Fatalf("turned down: %+v %+v", p.Reviews, p.Outcomes)
+	}
+	// Reopened: it is looked at again.
+	p = MakePlan(State{PRs: PullRequests{Open: map[string]int{Branch(7): 4}, Rejected: map[string]int{Branch(7): 4}}}, nil, found, 1)
+	if len(p.Reviews) != 1 || p.Reviews[0].PR != 4 {
+		t.Fatalf("reopened: %+v", p.Reviews)
+	}
+	if p := MakePlan(State{}, nil, found, 1); len(p.Reviews) != 1 || p.Reviews[0].PR != 0 {
+		t.Fatalf("closed without the label: %+v", p.Reviews)
+	}
+	// A change to a listed addon turned down: the registry keeps what it has, nothing goes in
+	// by itself either.
+	have := addon("hello", "github.com/Author/hello", 7, "a")
+	_, key := newKey(t)
+	next := have.Entry
+	next.Digest = digest("b")
+	st := State{Addons: []Addon{have}, PRs: PullRequests{Rejected: map[string]int{Branch(7): 5}}}
+	p = MakePlan(st, map[int64]Read{7: {Repo: repo(7, "Author/hello"), Doc: doc(key, next)}}, nil, 1)
+	if len(p.Reviews) != 0 || len(p.Commit) != 0 || !p.Outcomes[0].Skip {
+		t.Fatalf("a change turned down: %+v", p)
+	}
+}
+
+// An id in an open pull request is the repository's: no other repository's pull request asks
+// for it, whichever comes first in the run.
+func TestPlanOpenPullRequestHoldsItsIDs(t *testing.T) {
+	e := addon("hello", "", 0, "a").Entry
+	found := map[int64]Read{1: {Repo: repo(1, "A/a"), Doc: doc("", e)}, 2: {Repo: repo(2, "B/b"), Doc: doc("", e)}}
+	p := MakePlan(State{PRs: PullRequests{Open: map[string]int{Branch(2): 3}}}, nil, found, 1)
+	if len(p.Reviews) != 1 || p.Reviews[0].Branch != Branch(2) || p.Reviews[0].PR != 3 {
+		t.Fatalf("the open one keeps the id: %+v", p.Reviews)
+	}
+	if got := outcomes(p)["A/a"]; got != "skip: nothing can be added: `hello` (id_taken)" {
+		t.Fatalf("the other is told why: %q", got)
 	}
 }
 
@@ -127,10 +234,17 @@ func TestPlanReviews(t *testing.T) {
 		t.Fatalf("new in known: %+v", p)
 	}
 
-	// A pull request open for the repository: nothing until it is merged or closed.
-	st.OpenPRs = []string{Branch(7)}
-	if p := MakePlan(st, map[int64]Read{7: {Repo: repo(7, "Author/hello"), Doc: doc(key, next)}}, nil, 900); len(p.Commit) != 0 || len(p.Reviews) != 0 {
+	// A pull request open for the repository: nothing goes to main until it is merged or
+	// closed, and the pull request is brought up to the release.
+	st.PRs = PullRequests{Open: map[string]int{Branch(7): 12}}
+	p = MakePlan(st, map[int64]Read{7: {Repo: repo(7, "Author/hello"), Doc: doc(key, next, other.Entry)}}, nil, 900)
+	if len(p.Commit) != 0 || len(p.Reviews) != 1 || p.Reviews[0].PR != 12 || len(p.Reviews[0].Files) != 2 {
 		t.Fatalf("open: %+v", p)
+	}
+	// The same with a digest bump only: still nothing on main while it waits.
+	p = MakePlan(st, map[int64]Read{7: {Repo: repo(7, "Author/hello"), Doc: doc("", next, other.Entry)}}, nil, 900)
+	if len(p.Commit) != 0 || len(p.Reviews) != 0 || !strings.Contains(p.Outcomes[0].Text, "can be closed") {
+		t.Fatalf("open, nothing to review: %+v", p)
 	}
 }
 
@@ -150,8 +264,31 @@ func TestPlanRemovals(t *testing.T) {
 		t.Fatalf("unlisted: %+v", p.Commit)
 	}
 	// A release that cannot be read changes nothing.
-	if p := MakePlan(st, map[int64]Read{7: {Repo: repo(7, "Author/hello"), Err: ErrNoRelease}}, nil, 1); len(p.Commit) != 0 {
-		t.Fatalf("unreadable: %+v", p.Commit)
+	if p := MakePlan(st, map[int64]Read{7: {Repo: repo(7, "Author/hello"), Err: ErrNoRelease}}, nil, 1); len(p.Commit) != 0 || !p.Outcomes[0].Skip {
+		t.Fatalf("unreadable: %+v", p)
+	}
+}
+
+// Every repository gets one word, a known one too: removed, updated, up to date.
+func TestPlanOutcomes(t *testing.T) {
+	a := addon("hello", "github.com/Author/hello", 7, "a")
+	b := addon("bye", "github.com/Other/bye", 8, "b")
+	c := addon("same", "github.com/Third/same", 9, "c")
+	next := a.Entry
+	next.Digest, next.Version = digest("d"), "1.1.0"
+	known := map[int64]Read{
+		7: {Repo: repo(7, "Author/hello"), Doc: doc("", next)},
+		8: {},
+		9: {Repo: repo(9, "Third/same"), Doc: doc("", c.Entry)},
+	}
+	p := MakePlan(State{Addons: []Addon{a, b, c}}, known, nil, 900)
+	want := map[string]string{
+		"Author/hello": "update hello 1.0.0 → 1.1.0",
+		"Other/bye":    "removed from the registry: the repository is gone",
+		"Third/same":   "up to date",
+	}
+	if got := outcomes(p); !equalMaps(got, want) {
+		t.Fatalf("outcomes:\n%v\nwant\n%v", got, want)
 	}
 }
 

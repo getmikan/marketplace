@@ -1,6 +1,7 @@
 package community
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -24,8 +25,21 @@ type Repo struct {
 }
 
 // Listed: the repository may be in the registry at all.
-func (r Repo) Listed() bool {
-	return !r.Private && !r.Archived && !r.Template && !slices.Contains(r.Topics, NoIndex)
+func (r Repo) Listed() bool { return r.Unlisted() == "" }
+
+// Unlisted says why the repository may not be in the registry, "" when it may.
+func (r Repo) Unlisted() string {
+	switch {
+	case r.Private:
+		return "the repository is private"
+	case r.Archived:
+		return "the repository is archived"
+	case r.Template:
+		return "the repository is a template"
+	case slices.Contains(r.Topics, NoIndex):
+		return "the repository has the topic " + NoIndex
+	}
+	return ""
 }
 
 // Name is github.com/<owner>/<repo>, as a snapshot names it.
@@ -64,29 +78,44 @@ func (rd Read) downloads(e Entry, before int) int {
 
 // State is the registry as the indexer starts from it.
 type State struct {
-	Addons   []Addon   // the snapshots in the repository
-	Revoked  []Revoked // revoked.json
-	Official []string  // the catalog's ids
-	OpenPRs  []string  // branches of the open pull requests
+	Addons   []Addon      // the snapshots in the repository
+	Revoked  []Revoked    // revoked.json
+	Official []string     // the catalog's ids
+	PRs      PullRequests // the registry's pull requests: the open ones, the turned down ones
 }
 
 // Change is files to write (nil: delete), by path.
 type Change map[string][]byte
 
 // Review is a pull request for a person to look at: an addon new to the registry, or what
-// cannot go in by itself (another key, another repository name, a wide permission).
+// cannot go in by itself (another key, another repository name, a wide permission). PR is the
+// open pull request it is already in, 0 for none: the run brings that one up to the author's
+// latest release instead of opening another.
 type Review struct {
 	Branch string
 	Title  string
 	Body   string
 	Files  Change
+	PR     int
 }
 
-// Plan is what a run does: one commit to main, and the pull requests.
+// Outcome is what a run made of one repository, a line of its log and its summary. Every
+// repository the registry has or the search found gets one, so that an author can always see
+// why theirs is not in. Skip marks a repository left out, or left as it is, for a reason its
+// author may want to know.
+type Outcome struct {
+	Repo string // owner/name
+	Skip bool
+	Text string
+}
+
+// Plan is what a run does: one commit to main, the pull requests to open or bring up to date,
+// and a word on every repository.
 type Plan struct {
-	Commit  Change
-	Notes   []string // what the commit does, one line each
-	Reviews []Review
+	Commit   Change
+	Notes    []string // what the commit does, one line each
+	Reviews  []Review
+	Outcomes []Outcome
 }
 
 // Branch is the branch of the pull request of a repository: one at a time per repository.
@@ -98,15 +127,30 @@ func Encode(a Addon) []byte {
 	return append(data, '\n')
 }
 
+// SameSnapshot says whether two encoded snapshots are the same to a reviewer: the same addon,
+// build, key and repository. The counts and the times may differ: a pull request is not cut
+// again for a star.
+func SameSnapshot(a, b []byte) bool {
+	var x, y Addon
+	if json.Unmarshal(a, &x) != nil || json.Unmarshal(b, &y) != nil {
+		return false
+	}
+	for _, s := range []*Addon{&x, &y} {
+		s.Stars, s.Downloads, s.AddedAt, s.UpdatedAt = 0, 0, 0, 0
+	}
+	return bytes.Equal(Encode(x), Encode(y))
+}
+
 // MakePlan works out the run. known are the repositories the registry has snapshots of, read
 // again; found are the ones the topic search turned up that it has none of, read for the first
 // time. now is the run's time (unix).
+//
+// A repository with an open pull request changes nothing on main until a maintainer merges or
+// closes it; the run only brings the pull request up to the latest release, and the ids in it
+// are the repository's, so that no other pull request can ask for them. One closed unmerged
+// with RejectedLabel is turned down: no pull request is opened for it again.
 func MakePlan(st State, known, found map[int64]Read, now int64) Plan {
 	p := Plan{Commit: Change{}}
-	open := map[string]bool{}
-	for _, b := range st.OpenPRs {
-		open[b] = true
-	}
 	byRepo := map[int64][]Addon{}
 	taken := map[string]int64{} // id → the repository that holds it (0: the catalog's)
 	for _, id := range append(slices.Clone(st.Official), Reserved...) {
@@ -118,6 +162,9 @@ func MakePlan(st State, known, found map[int64]Read, now int64) Plan {
 	}
 	idx := Index{Revoked: st.Revoked}
 	repoRevoked := func(r Repo) (Revoked, bool) { return idx.RevokedFor(Addon{Repo: r.Name()}) }
+	say := func(repo string, skip bool, format string, args ...any) {
+		p.Outcomes = append(p.Outcomes, Outcome{Repo: repo, Skip: skip, Text: fmt.Sprintf(format, args...)})
+	}
 
 	for _, id := range sortedKeys(byRepo) {
 		have := byRepo[id]
@@ -127,20 +174,32 @@ func MakePlan(st State, known, found map[int64]Read, now int64) Plan {
 		}
 		if rd.Repo == nil || !rd.Repo.Listed() {
 			// Gone, archived, made private or asked out: its addons leave the registry.
+			why := "the repository is gone"
+			if rd.Repo != nil {
+				why = rd.Repo.Unlisted()
+			}
 			for _, a := range have {
 				p.Commit[a.Path()] = nil
 				delete(taken, a.ID)
 			}
 			p.Notes = append(p.Notes, fmt.Sprintf("remove %s: the repository is gone or asked out", have[0].Repo))
-			continue
-		}
-		if rd.Err != nil || open[Branch(id)] {
-			// A release that cannot be read changes nothing; a pull request already waits.
+			say(strings.TrimPrefix(have[0].Repo, "github.com/"), false, "removed from the registry: %s", why)
 			continue
 		}
 		r := *rd.Repo
-		review := Review{Branch: Branch(id), Files: Change{}}
-		var why []string
+		pr, pending := st.PRs.Open[Branch(id)]
+		if n, out := st.PRs.Rejected[Branch(id)]; out && !pending {
+			say(r.FullName, true, "a change was turned down in #%d: the registry keeps what it has", n)
+			continue
+		}
+		if rd.Err != nil {
+			// A release that cannot be read changes nothing.
+			say(r.FullName, true, "%v: the registry keeps what it has", rd.Err)
+			continue
+		}
+		review := Review{Branch: Branch(id), Files: Change{}, PR: pr}
+		commit := Change{}
+		var notes, why []string
 		whole := false
 		if pin := have[0].Key; rd.Doc.Key != pin {
 			why = append(why, keyChange(pin, rd.Doc.Key))
@@ -161,8 +220,8 @@ func MakePlan(st State, known, found map[int64]Read, now int64) Plan {
 				if whole {
 					review.Files[a.Path()] = nil
 				} else {
-					p.Commit[a.Path()] = nil
-					p.Notes = append(p.Notes, fmt.Sprintf("remove %s: no longer in %s", a.ID, a.Repo))
+					commit[a.Path()] = nil
+					notes = append(notes, fmt.Sprintf("remove %s: no longer in %s", a.ID, a.Repo))
 				}
 				continue
 			}
@@ -179,9 +238,9 @@ func MakePlan(st State, known, found map[int64]Read, now int64) Plan {
 			case whole || len(wider) > 0:
 				review.Files[next.Path()] = Encode(next)
 			case !slices.Equal(Encode(next), Encode(a)):
-				p.Commit[next.Path()] = Encode(next)
+				commit[next.Path()] = Encode(next)
 				if next.Digest != a.Digest {
-					p.Notes = append(p.Notes, fmt.Sprintf("update %s %s → %s", a.ID, a.Version, next.Version))
+					notes = append(notes, fmt.Sprintf("update %s %s → %s", a.ID, a.Version, next.Version))
 				}
 			}
 		}
@@ -206,50 +265,110 @@ func MakePlan(st State, known, found map[int64]Read, now int64) Plan {
 		if len(fresh) > 0 {
 			why = append(why, fmt.Sprintf("%d new addon(s)", len(fresh)))
 		}
-		if len(review.Files) == 0 {
+		if len(review.Files) > 0 {
+			review.Title = fmt.Sprintf("community: review %s", r.FullName)
+			review.Body = reviewBody(r, rd.Doc, why, skipped)
+			p.Reviews = append(p.Reviews, review)
+		}
+		if pending {
+			// The snapshots stay as they are until the pull request is merged or closed.
+			if len(review.Files) == 0 {
+				say(r.FullName, false, "#%d waits for a maintainer, though nothing in it is needed now: it can be closed", pr)
+			} else {
+				say(r.FullName, false, "#%d waits for a maintainer", pr)
+			}
 			continue
 		}
-		review.Title = fmt.Sprintf("community: review %s", r.FullName)
-		review.Body = reviewBody(r, rd.Doc, why, skipped)
-		p.Reviews = append(p.Reviews, review)
+		maps.Copy(p.Commit, commit)
+		p.Notes = append(p.Notes, notes...)
+		switch {
+		case len(review.Files) > 0:
+			say(r.FullName, false, "pull request: %s", strings.Join(why, "; "))
+		case len(notes) > 0:
+			say(r.FullName, false, "%s", strings.Join(notes, "; "))
+		case len(commit) > 0:
+			say(r.FullName, false, "stars or downloads updated")
+		default:
+			say(r.FullName, false, "up to date")
+		}
 	}
 
-	for _, id := range sortedKeys(found) {
-		rd := found[id]
-		if _, have := byRepo[id]; have || rd.Repo == nil || !rd.Repo.Listed() || rd.Err != nil || open[Branch(id)] {
-			continue
-		}
-		r := *rd.Repo
-		if _, out := repoRevoked(r); out {
-			continue
-		}
-		review := Review{Branch: Branch(id), Files: Change{}}
-		var fresh []Addon
-		skipped := slices.Clone(rd.Doc.Skipped)
-		for _, e := range rd.Doc.Entries {
-			if _, held := taken[e.ID]; held {
-				skipped = append(skipped, Skip{e.ID, "id_taken"})
+	// Repositories new to the registry: first the ones whose pull request is open, so that the
+	// ids in it are theirs before another repository asks for them.
+	for _, open := range []bool{true, false} {
+		for _, id := range sortedKeys(found) {
+			rd := found[id]
+			pr, pending := st.PRs.Open[Branch(id)]
+			if _, have := byRepo[id]; have || rd.Repo == nil || pending != open {
 				continue
 			}
-			if _, out := idx.RevokedFor(Addon{Entry: e}); out {
-				skipped = append(skipped, Skip{e.ID, "revoked"})
+			r := *rd.Repo
+			if why := r.Unlisted(); why != "" {
+				say(r.FullName, true, "%s", why)
 				continue
 			}
-			a := snapshot(e, r, rd.Doc.Key, now)
-			a.Downloads = rd.downloads(e, 0)
-			fresh = append(fresh, a)
-			taken[e.ID] = id
-			review.Files[a.Path()] = Encode(a)
+			if rv, out := repoRevoked(r); out {
+				say(r.FullName, true, "revoked: %s", rv.Reason)
+				continue
+			}
+			if n, out := st.PRs.Rejected[Branch(id)]; out && !pending {
+				say(r.FullName, true, "turned down in #%d: the label %q comes off for another look", n, RejectedLabel)
+				continue
+			}
+			if rd.Err != nil {
+				say(r.FullName, true, "%v", rd.Err)
+				continue
+			}
+			review := Review{Branch: Branch(id), Files: Change{}, PR: pr}
+			var fresh []Addon
+			skipped := slices.Clone(rd.Doc.Skipped)
+			for _, e := range rd.Doc.Entries {
+				if _, held := taken[e.ID]; held {
+					skipped = append(skipped, Skip{e.ID, "id_taken"})
+					continue
+				}
+				if _, out := idx.RevokedFor(Addon{Entry: e}); out {
+					skipped = append(skipped, Skip{e.ID, "revoked"})
+					continue
+				}
+				a := snapshot(e, r, rd.Doc.Key, now)
+				a.Downloads = rd.downloads(e, 0)
+				fresh = append(fresh, a)
+				taken[e.ID] = id
+				review.Files[a.Path()] = Encode(a)
+			}
+			switch {
+			case len(fresh) == 0 && pending:
+				say(r.FullName, false, "#%d waits for a maintainer, though nothing in it can be added now (%s): it can be closed", pr, skipList(skipped))
+				continue
+			case len(fresh) == 0:
+				say(r.FullName, true, "nothing can be added: %s", skipList(skipped))
+				continue
+			case pending:
+				say(r.FullName, false, "#%d waits for a maintainer", pr)
+			default:
+				say(r.FullName, false, "pull request: a repository new to the registry")
+			}
+			review.Title = fmt.Sprintf("community: add %s", r.FullName)
+			review.Body = reviewBody(r, rd.Doc, []string{"a repository new to the registry"}, skipped)
+			p.Reviews = append(p.Reviews, review)
 		}
-		if len(fresh) == 0 {
-			continue
-		}
-		review.Title = fmt.Sprintf("community: add %s", r.FullName)
-		review.Body = reviewBody(r, rd.Doc, []string{"a repository new to the registry"}, skipped)
-		p.Reviews = append(p.Reviews, review)
 	}
 	sort.Strings(p.Notes)
+	sort.SliceStable(p.Outcomes, func(i, j int) bool {
+		return strings.ToLower(p.Outcomes[i].Repo) < strings.ToLower(p.Outcomes[j].Repo)
+	})
 	return p
+}
+
+// skipList is the entries of a release that are left out, and why, in one line; an id is the
+// author's text, kept in code.
+func skipList(skipped []Skip) string {
+	parts := make([]string, len(skipped))
+	for i, s := range skipped {
+		parts[i] = fmt.Sprintf("`%s` (%s)", strings.ReplaceAll(s.ID, "`", ""), s.Reason)
+	}
+	return strings.Join(parts, ", ")
 }
 
 // snapshot is a new addon in the registry.
