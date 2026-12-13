@@ -111,9 +111,10 @@ then:
 3. Builds and pushes only changed images for amd64 and arm64, each tagged with its own
    adapter version (also passed to the build as `VERSION`). Unchanged image digests come
    from the verified previous catalog.
-4. Waits for the maintainer's approval in the `catalog` environment, then signs a new
-   complete catalog and publishes it under an automatic `catalog-<run>-<attempt>` tag. The
-   panel reads `releases/latest/download/index.json`.
+4. Waits for the maintainer's approval in the `catalog` environment, within 30 days (GitHub
+   fails the job after that), then signs a new complete catalog and publishes it under an
+   automatic `catalog-<run>-<attempt>` tag. The panel reads
+   `releases/latest/download/index.json`.
 
 Unrelated documentation and workflow changes do not publish a new catalog. An unavailable
 previous release, invalid signature, unknown image input, or missing digest fails the

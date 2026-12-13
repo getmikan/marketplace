@@ -58,11 +58,13 @@ jobs:
             echo "adapters=$(jq -c .build plan.json)"
             echo "changed=$(jq '.build | length > 0' plan.json)"
           } >> "$GITHUB_OUTPUT"
+      # publish reads the plan and the digests once the catalog is approved, which GitHub waits
+      # for up to 30 days: they are kept as long as a run may last, 35 days.
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: release-plan
           path: plan.json
-          retention-days: 1
+          retention-days: 35
 
   image:
     needs: test
@@ -132,7 +134,7 @@ jobs:
         with:
           name: digest-${{ matrix.adapter.id }}
           path: digests/${{ matrix.adapter.id }}
-          retention-days: 1
+          retention-days: 35 # as the plan's
 
   # Only once every changed image is pushed: with nothing to build the image job is skipped,
   # and so is this one.
