@@ -5,3 +5,11 @@
 /internal/adapter/ @Miroshka000
 /cmd/index/ @Miroshka000
 /internal/catalog/ @Miroshka000
+# The community registry's indexer: sync.yml of getmikan/marketplace-community builds it from
+# main here and runs it with MARKETPLACE_COMMUNITY_KEY. tools/ builds the official bot, and
+# go.mod and go.sum are the dependencies of all of it.
+/cmd/community/ @Miroshka000
+/internal/community/ @Miroshka000
+/tools/ @Miroshka000
+/go.mod @Miroshka000
+/go.sum @Miroshka000
