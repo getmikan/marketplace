@@ -1,7 +1,8 @@
 name: ci
 
 # Every push and pull request: formatting, vet, tests, and each adapter's image for
-# amd64 and arm64. Nothing here publishes; the catalog is published from main (release.yml).
+# amd64 and arm64; a pull request into main also gets the release plan. Nothing here
+# publishes; the catalog is published from main (release.yml).
 #
 # Every action is pinned to a commit (the comment is the version it was), and binfmt and
 # buildkit to a digest, so that a moved tag cannot change what runs; dependabot
@@ -39,6 +40,30 @@ jobs:
       # Checks every adapter.json and lists the adapters (id, version, dir, image) for the image job.
       - id: list
         run: echo "adapters=$(go run ./cmd/index list)" >> "$GITHUB_OUTPUT"
+
+  # The plan release.yml makes once the pull request is merged, from the last signed catalog:
+  # a changed image input at its old version, a new base image from dependabot among them,
+  # fails here rather than the release on main.
+  plan:
+    if: github.event_name == 'pull_request' && github.base_ref == 'main'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with:
+          go-version-file: go.mod
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          base="$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)"
+          test -n "$base"
+          previous="$RUNNER_TEMP/previous"
+          mkdir "$previous"
+          gh release download "$base" --repo "$GITHUB_REPOSITORY" --pattern index.json --pattern index.json.sig2 --dir "$previous"
+          go run ./cmd/index plan -previous "$previous/index.json" -base "$base" -out "$RUNNER_TEMP/plan.json"
 
   image:
     needs: go

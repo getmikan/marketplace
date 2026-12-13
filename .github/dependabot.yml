@@ -6,8 +6,9 @@
 #
 # A new base image is a new image of every package whose Dockerfile has it: before merging,
 # raise the version in each of their adapter.json files, or the release plan (cmd/index
-# plan) refuses the catalog. The telegram tool's version is the mikan release it builds, so
-# its base images move with the next release of the bot, in a pull request of their own.
+# plan) refuses the catalog; the pull request's plan check (ci.yml) fails until then. The
+# telegram tool's version is the mikan release it builds, so its base images move with the
+# next release of the bot, in a pull request of their own.
 version: 2
 updates:
   - package-ecosystem: github-actions

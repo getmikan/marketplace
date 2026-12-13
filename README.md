@@ -92,7 +92,8 @@ curl -H 'Authorization: Bearer test' http://127.0.0.1:41873/v1/info
    - `Dockerfile`: copy one of the existing ones and change the id.
    - `README.md`: the settings, where to find them, the webhook setup.
 3. Open a pull request. CI runs gofmt, vet, the tests and builds the image for amd64 and
-   arm64; `go run ./cmd/index list` checks every `adapter.json`.
+   arm64; `go run ./cmd/index list` checks every `adapter.json`, and the release plan from
+   the last catalog (`plan`) that a changed adapter has a new version.
 
 ## Releases and signing
 
