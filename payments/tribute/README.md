@@ -70,8 +70,11 @@ warning (its purchase and product ids) and ignored.
   the sum in the notification: a discount the author gives in Tribute itself is theirs to
   give.
 - **A purchase without an invoice is not credited.** A buyer who opens the product link
-  outside the panel, or pays after the panel expired the invoice (a day), is in Tribute's
-  dashboard only.
+  outside the panel is in Tribute's dashboard only, and so is one who pays an invoice the
+  adapter no longer remembers: the panel stops asking about an unpaid invoice when it
+  expires it, after a day, and the adapter forgets it 25 hours later, or when it restarts.
+  Until then a late purchase still pays the expired invoice, as the panel takes a paid
+  status for it.
 - **Several invoices of one product.** A purchase pays the buyer's newest unpaid invoice of
   that product; two purchases pay two invoices.
 - Written against Tribute's public documentation and not yet checked against a live
