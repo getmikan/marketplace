@@ -1,8 +1,9 @@
 # The workflows pin every action to a commit and the Dockerfiles every base image to a
 # digest; a pin does not move on its own, so dependabot proposes the new commit or digest
-# (and the version beside it) weekly. The Go modules are watched too, though the code uses
-# the standard library alone so far. Minor and patch updates come grouped, a major one in
-# its own pull request.
+# (and the version beside it) weekly, once it has been out for a week (cooldown): a bad
+# release is mostly found and pulled by then. The Go modules are watched too, though the
+# code uses the standard library alone so far. Minor and patch updates come grouped, a
+# major one in its own pull request.
 #
 # A new base image is a new image of every package whose Dockerfile has it: before merging,
 # raise the version in each of their adapter.json files, or the release plan (cmd/index
@@ -15,6 +16,8 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 5
     groups:
       actions:
@@ -26,6 +29,8 @@ updates:
     directories: ["/payments/*"]
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 5
     groups:
       payments:
@@ -34,6 +39,8 @@ updates:
     directories: ["/tools/*"]
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 5
     groups:
       tools:
@@ -42,6 +49,8 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 5
     groups:
       go:
