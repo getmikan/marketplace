@@ -206,8 +206,53 @@ func TestInvoiceChecked(t *testing.T) {
 	if code, _ := post(h, "/v1/invoices", req); code != http.StatusBadRequest {
 		t.Fatalf("key with a space: %d", code)
 	}
+	// The buyer's Telegram account goes only to an adapter that asks for it.
+	req = ok()
+	req["tg_id"] = 123456789
+	if code, out := post(h, "/v1/invoices", req); code != http.StatusBadRequest || out["code"] != CodeBadRequest {
+		t.Fatalf("tg_id without telegram_buyer: %d %v", code, out)
+	}
 	if p.calls != 1 {
 		t.Fatalf("bad invoices reached the provider: %d calls", p.calls)
+	}
+}
+
+// telegramStub is a provider whose payments are tied to the payer's Telegram account.
+type telegramStub struct {
+	stub
+	tgID int64
+}
+
+func (s *telegramStub) Info() Info {
+	i := s.stub.Info()
+	i.Capabilities = append(i.Capabilities, CapTelegramBuyer)
+	return i
+}
+
+func (s *telegramStub) CreateInvoice(ctx context.Context, r InvoiceRequest) (Invoice, error) {
+	s.tgID = r.TgID
+	return s.stub.CreateInvoice(ctx, r)
+}
+
+func TestInvoiceTelegramBuyer(t *testing.T) {
+	p := &telegramStub{}
+	h, logs := handler(t, p)
+	req := map[string]any{"settings": good, "payment_id": 4217, "idempotency_key": "mikan-4217", "amount": 19900, "currency": "RUB",
+		"tg_id": int64(7012345678)}
+	if code, out := post(h, "/v1/invoices", req); code != http.StatusOK || p.tgID != 7012345678 {
+		t.Fatalf("with tg_id: %d %v, the provider got %d", code, out, p.tgID)
+	}
+	for name, v := range map[string]any{"missing": nil, "zero": 0, "negative": -5} {
+		req["tg_id"] = v
+		if code, out := post(h, "/v1/invoices", req); code != http.StatusBadRequest || out["code"] != CodeBadRequest {
+			t.Fatalf("tg_id %s: %d %v", name, code, out)
+		}
+	}
+	if p.calls != 1 {
+		t.Fatalf("invoices without a buyer reached the provider: %d calls", p.calls)
+	}
+	if strings.Contains(logs.String(), "7012345678") {
+		t.Fatalf("the buyer's Telegram id is in the log: %s", logs)
 	}
 }
 

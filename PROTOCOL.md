@@ -69,7 +69,8 @@ Any other code is the provider's own refusal and is shown as it is, e.g.
   `pattern` (an RE2 regular expression) before calling the adapter. The adapter validates
   them again and answers `bad_settings`.
 - `capabilities`: `webhook` (the provider notifies about payments) and `refund` (the
-  adapter serves `/v1/refund`).
+  adapter serves `/v1/refund`); `receipt_email`, `browser_checkout` and `telegram_buyer`
+  name the optional fields of `/v1/invoices` the adapter takes.
 - `help` tells the admin where to find the keys and where to enter the panel's
   notification URL in the provider's dashboard.
 
@@ -113,11 +114,18 @@ panel calls it before saving changed settings.
   and shows the one it stored, and the other expires unpaid.
 - `webhook_url` is where the panel receives the provider's notifications. Providers that
   take a notification URL per invoice should send it; for the others (YooKassa, CryptoBot,
-  Platega, RollyPay, Cardlink) the admin enters it in the provider's dashboard.
+  Platega, RollyPay, Cardlink, Tribute) the admin enters it in the provider's dashboard.
 - `receipt_email` is optional. Send it only to adapters advertising `receipt_email` in
   `capabilities`, for delivery of the buyer’s receipt. Adapters must keep it out of logs.
 - `browser_checkout` is an optional boolean for adapters advertising `browser_checkout`.
   When true, prefer a payment link the buyer can open directly in the browser.
+- `tg_id` is the buyer's Telegram user id, for adapters advertising `telegram_buyer`: the
+  provider ties a payment to the payer's Telegram account (Tribute). From panel 0.5.4.0 such
+  an adapter gets it with every invoice, and the panel offers it only where the buyer has
+  one, in the bot and the Mini App, not in the web shop. The shared server answers
+  `bad_request` to an invoice without it there, and to `tg_id` sent to any other adapter.
+  Adapters must not log it on their own (Tribute's external id carries it, and is logged
+  like every external id).
 - An adapter may require `return_url` if its provider does (`bad_request` without it).
 
 ### `POST /v1/status`
@@ -180,7 +188,10 @@ Without the `refund` capability the endpoint answers `not_found`.
   second line, not the only one.
 - **Webhooks are hints.** Verify what the provider offers and answer `bad_request` for a
   forgery, but remember the panel re-checks every webhook with `/v1/status`. Never derive
-  `paid` from a webhook body.
+  `paid` from a webhook body. The one exception is a provider with no API that reads a
+  payment back (Tribute): there the notification is all there is, so its adapter takes a
+  purchase only from one signed with a secret of the settings, keeps it in memory (no
+  settings with it) to answer `/v1/status`, and reads the amount from the provider's API.
 - **Validate at the boundary.** Ids from the request go into provider URLs: check their
   format first (the YooKassa adapter refuses anything but `[0-9A-Za-z-]`).
 - **Containers** run non-root (65532), with a read-only root file system, no capabilities

@@ -7,7 +7,7 @@
 //	    selects changed adapters and reuses signed digests for the others
 //	MARKETPLACE_CATALOG_KEY="$(cat catalog.pem)" [MARKETPLACE_SIGNING_KEY="$(cat release.pem)"] index build \
 //	    -digest yookassa=sha256:… -digest cryptobot=sha256:… -digest platega=sha256:… -digest rollypay=sha256:… \
-//	    -digest cardlink=sha256:… -out dist
+//	    -digest cardlink=sha256:… -digest tribute=sha256:… -out dist
 //	    writes dist/index.json and dist/index.json.sig2 (the catalog's key, in its context), and
 //	    dist/index.json.sig (the release key, for panels before 0.5.1.1) when that key is given
 //	index verify dist/index.json

@@ -28,8 +28,10 @@ Each needs panel 0.5.1.0 or later (the bot: the release it is built from).
 | [`cryptobot`](payments/cryptobot) | @CryptoBot (Crypto Pay): cryptocurrency, priced in fiat | RUB, USD, EUR | webhook |
 | [`platega`](payments/platega) | Platega: SBP, cards, Sberpay, crypto | RUB | webhook |
 | [`rollypay`](payments/rollypay) | RollyPay: SBP, cards, crypto | RUB | webhook |
+| [`tribute`](payments/tribute) | Tribute: cards, SBP, Wallet and Stars, in Telegram only | RUB, USD, EUR | webhook, telegram_buyer |
 
-Each needs panel 0.4.3 or later.
+Each needs panel 0.4.3 or later; `tribute` needs 0.5.4.0, the first panel that tells an
+adapter who pays.
 
 ## Layout
 

@@ -375,6 +375,14 @@ func (s *server) checkInvoice(r InvoiceRequest) error {
 			return BadRequest("receipt_email is unsupported or invalid")
 		}
 	}
+	// The buyer's Telegram account goes only to an adapter whose provider ties a payment to
+	// it, and such an adapter cannot make an invoice without it.
+	switch telegram := slices.Contains(s.info.Capabilities, CapTelegramBuyer); {
+	case r.TgID < 0 || r.TgID != 0 && !telegram:
+		return BadRequest("tg_id is unsupported or invalid")
+	case r.TgID == 0 && telegram:
+		return BadRequest("tg_id is required: " + s.info.ID + " takes payments from Telegram accounts only")
+	}
 	return nil
 }
 

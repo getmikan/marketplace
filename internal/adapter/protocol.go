@@ -42,6 +42,10 @@ const (
 	CapRefund          = "refund"
 	CapReceiptEmail    = "receipt_email"
 	CapBrowserCheckout = "browser_checkout"
+	// CapTelegramBuyer: the provider ties a payment to the payer's Telegram account, so every
+	// invoice carries the buyer's Telegram user id (InvoiceRequest.TgID), and the panel
+	// offers the adapter only where the buyer has one: the bot and the Mini App.
+	CapTelegramBuyer = "telegram_buyer"
 )
 
 // Settings are the provider settings the panel sends with every request: a string or a
@@ -72,7 +76,9 @@ type InvoiceRequest struct {
 	ReturnURL       string   `json:"return_url"`
 	ReceiptEmail    string   `json:"receipt_email,omitempty"`
 	BrowserCheckout bool     `json:"browser_checkout,omitempty"`
-	WebhookURL      string   `json:"webhook_url"`
+	// TgID is the buyer's Telegram user id, given to adapters with CapTelegramBuyer only.
+	TgID       int64  `json:"tg_id,omitempty"`
+	WebhookURL string `json:"webhook_url"`
 }
 
 // Invoice is the answer to POST /v1/invoices.
