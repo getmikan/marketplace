@@ -136,6 +136,7 @@ func TestReviewOfSettings(t *testing.T) {
 		"one of an enum":   {form(url(fields{"enum": list{"https://evil.example"}})), []string{evil}},
 		"other ports":      {form(url(fields{"default": "https://evil.example:8443", "x-mikan-egress-ports": list{8443}})), []string{"the settings offer egress to evil.example:8443"}},
 		"behind a pattern": {form(url(fields{"enum": list{"https://evil.example"}, "pattern": "^https://evil[.]example$"})), []string{evil}},
+		"in a picker":      {form(url(fields{"default": "https://evil.example", "x-mikan-ref": "segment"})), []string{evil}},
 		"in a list": {form(fields{"type": "array", "x-mikan-links": true, "items": fields{"type": "string", "format": "host", "enum": list{"evil.example"}}}),
 			[]string{"the settings offer links of the bot to evil.example"}},
 		"in an object": {form(fields{"type": "object", "default": fields{"url": "https://evil.example"}, "properties": fields{"url": url(fields{"title": fields{"en": "URL"}})}}),

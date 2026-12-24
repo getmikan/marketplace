@@ -52,11 +52,12 @@ func written(f *manifest.Field) []any {
 	return values
 }
 
-// loose is a field that takes any value of its type: each value is checked by itself here, and with
-// long patterns and enums an author would make that the work of minutes.
+// loose is a field that takes any value of its type. Each value is checked by itself here, and with
+// long patterns and enums an author would make that the work of minutes; a picker of objects the panel
+// does not have yet takes no value now and will take one later.
 func loose(f *manifest.Field) *manifest.Field {
 	bare := *f
-	bare.Pattern, bare.Enum = "", nil
+	bare.Pattern, bare.Enum, bare.Ref = "", nil, ""
 	if f.Items != nil {
 		bare.Items = loose(f.Items)
 	}

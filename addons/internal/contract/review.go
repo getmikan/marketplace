@@ -110,8 +110,8 @@ func (r *Rules) Review(prev, next *manifest.Manifest) (auto bool, why []string) 
 	for _, p := range next.Permissions {
 		why = append(why, r.permissionReasons(prev, next, p)...)
 	}
-	had := append(hostReasons(prev), unknownContributions(prev)...)
-	now := append(hostReasons(next), unknownContributions(next)...)
+	had := append(unknownContributions(prev), hostReasons(prev)...)
+	now := append(unknownContributions(next), hostReasons(next)...) // the hosts may be thousands
 	why = append(why, slices.DeleteFunc(now, func(reason string) bool { return slices.Contains(had, reason) })...)
 	return len(why) == 0, why
 }
