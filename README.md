@@ -183,6 +183,8 @@ The repository needs:
   keys of the same kind, three different ones in all. The public half of the last goes into
   `addons/timestamp-keys.v3.json`. Make the environment by hand before the first publication: a job
   that names a missing one makes it, open to every branch;
+- immutable releases stay off in the settings of the repository: the freshness of v3 is replaced
+  every day in a release that is out;
 - after the first push of each image, make the package `adapter-<id>` (`tool-<id>` for a
   tool) **public** in the
   organization's packages settings (GitHub creates new packages private, and the host pulls
@@ -199,7 +201,7 @@ go run ./cmd/index verify index.json
 The catalog of protocol v3, all of its files:
 
 ```sh
-gh release download --repo getmikan/marketplace --dir v3
+mkdir v3 && gh release download --repo getmikan/marketplace --dir v3 --pattern '*'
 cd addons && go run ./cmd/catalog verify ../v3
 ```
 
