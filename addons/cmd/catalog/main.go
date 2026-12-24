@@ -8,6 +8,9 @@
 //	    -plan plan.json -previous DIR -digest yookassa=sha256:… -commit SHA -out dist
 //	    signs the manifests of the new versions and the root over them, and prints the line of
 //	    root-floor.v3.json for it
+//	catalog copy -previous DIR -out dist
+//	    puts the files of the last release there as they are, but for the freshness, for a release
+//	    of the catalog of protocol v2 alone, and prints the same line
 //	MARKETPLACE_TIMESTAMP_KEY=… catalog timestamp -root dist/index.v3.json -approved 7:<sha256> -out dist
 //	MARKETPLACE_TIMESTAMP_KEY=… catalog timestamp -root latest/index.v3.json -floor root-floor.v3.json -out dist
 //	    signs the freshness of a root the reviewer approved: the very one the run has just made,
@@ -45,7 +48,7 @@ type command struct {
 	env func(string) string
 	in  io.Reader
 	out io.Writer
-	// changed gives the files under root that differ between the Git tag base and HEAD.
+	// changed gives the files under root that differ between base, a tag or a commit, and HEAD.
 	changed func(root, base string) ([]string, error)
 }
 
@@ -59,13 +62,15 @@ func main() {
 
 func (c command) run(args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: catalog plan|build|timestamp|verify|fingerprint …")
+		return errors.New("usage: catalog plan|build|copy|timestamp|verify|fingerprint …")
 	}
 	switch args[0] {
 	case "plan":
 		return c.plan(args[1:])
 	case "build":
 		return c.build(args[1:])
+	case "copy":
+		return c.copy(args[1:])
 	case "timestamp":
 		return c.timestamp(args[1:])
 	case "verify":

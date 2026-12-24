@@ -110,6 +110,34 @@ jobs:
           gh release download "$base" --repo "$GITHUB_REPOSITORY" --pattern index.json --pattern index.json.sig2 --dir "$previous"
           go run ./cmd/index plan -previous "$previous/index.json" -base "$base" -out "$RUNNER_TEMP/plan.json"
 
+  # The same for the catalog of protocol v3, once it is published. A job apart: it fails as well
+  # while the floor of a new root is not in Git, which is no fault of a change to protocol 2.
+  plan-v3:
+    if: github.event_name == 'pull_request' && github.base_ref == 'main'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: addons/go.mod
+          cache-dependency-path: addons/go.sum
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          base="$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)"
+          files="$(gh release view "$base" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')"
+          if ! grep -qx 'index\.v3\.json' <<< "$files"; then
+            echo "::notice::the catalog of protocol v3 is not published yet: nothing to plan from"
+            exit 0
+          fi
+          previous="$RUNNER_TEMP/previous-v3"
+          mkdir "$previous"
+          gh release download "$base" --repo "$GITHUB_REPOSITORY" --dir "$previous" --pattern 'index.*' --pattern 'addon.*' --pattern 'publisher.*' --pattern 'manifest.*'
+          go -C addons run ./cmd/catalog plan -previous "$previous" -base "$base" -out "$RUNNER_TEMP/plan-v3.json"
+
   image:
     needs: go
     runs-on: ubuntu-24.04
