@@ -236,11 +236,12 @@ func TestNotify(t *testing.T) {
 	}))
 	for sent, want := range map[string]string{key: "secret", key + " ": "", "wrong": ""} {
 		_, err := p.Notify(t.Context(), Notification{RemoteIP: "203.0.113.7", Body: []byte("\xff{}"), Header: http.Header{
-			"X-Secret": {sent}, "X-MerchantId": {"m"}, "Cookie": {"a=b"}, "X-Forwarded-For": {"10.0.0.1"}}})
+			"X-Secret": {sent}, "X-MerchantId": {"m"}, "Cookie": {"a=b"}, "X-Forwarded-For": {"10.0.0.1"}, "Authorization": {sent}}})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got.Secret["X-Secret"] != want || len(got.Headers) != 1 || got.Headers["X-Merchantid"] == nil || !bytes.Equal(got.Body, []byte("\xff{}")) {
+		_, dropped := got.Secret["Authorization"]
+		if got.Secret["X-Secret"] != want || dropped || len(got.Headers) != 1 || got.Headers["X-Merchantid"] == nil || !bytes.Equal(got.Body, []byte("\xff{}")) {
 			t.Errorf("X-Secret %q comes as %+v", sent, got)
 		}
 	}
@@ -258,6 +259,28 @@ func TestSecretToReenter(t *testing.T) {
 	p.Save(map[string]any{"shop_id": "500100"}, map[string]string{"secret_key": otherKey})
 	if got := b.post("net/fetch", "", request); got != "200" {
 		t.Errorf("saved again: %s", got)
+	}
+}
+
+// TestNotificationWithoutTheSecret: the panel could not tell the key in a header from any other text, so
+// the adapter gets no notification until the admin has entered it.
+func TestNotificationWithoutTheSecret(t *testing.T) {
+	const key = "platega_example_key"
+	p := New(t, Config{Manifest: manifestOf(t, "platega"), Secrets: map[string]string{"secret": key}})
+	p.Start(adapterOf(func(*addon.Ctx, *addon.Item) (any, error) { return struct{}{}, nil }))
+	withKey := Notification{Header: http.Header{"X-Secret": {key}}}
+	p.Reenter("secret")
+	for _, state := range []string{"to be entered again", "not entered"} {
+		if _, err := p.Notify(t.Context(), withKey); err == nil {
+			t.Errorf("with a key %s the adapter gets the notification", state)
+		} else if f := failureOf(t, err); f.Code != codeUnavailable || !f.Retry {
+			t.Errorf("with a key %s: %v", state, f)
+		}
+		p.Save(nil, nil)
+	}
+	p.Save(nil, map[string]string{"secret": key})
+	if _, err := p.Notify(t.Context(), withKey); err != nil {
+		t.Errorf("the key entered: %v", err)
 	}
 }
 
