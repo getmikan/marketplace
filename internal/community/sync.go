@@ -22,6 +22,12 @@ type Repo struct {
 	Template bool     `json:"is_template"`
 	Topics   []string `json:"topics"`
 	Stars    int      `json:"stargazers_count"`
+	Owner    Account  `json:"owner"`
+}
+
+// Account is the GitHub account, a person's or an organization's, a repository belongs to.
+type Account struct {
+	ID int64 `json:"id"`
 }
 
 // Listed: the repository may be in the registry at all.
@@ -205,6 +211,10 @@ func MakePlan(st State, known, found map[int64]Read, now int64) Plan {
 			why = append(why, keyChange(pin, rd.Doc.Key))
 			whole = true
 		}
+		if was := ownerID(have); was != 0 && r.Owner.ID != 0 && r.Owner.ID != was {
+			why = append(why, fmt.Sprintf("the repository belongs to **another account** (id %d, was %d)", r.Owner.ID, was))
+			whole = true
+		}
 		if r.Name() != have[0].Repo {
 			why = append(why, fmt.Sprintf("the repository is now **%s** (was %s)", r.Name(), have[0].Repo))
 			whole = true
@@ -287,7 +297,7 @@ func MakePlan(st State, known, found map[int64]Read, now int64) Plan {
 		case len(notes) > 0:
 			say(r.FullName, false, "%s", strings.Join(notes, "; "))
 		case len(commit) > 0:
-			say(r.FullName, false, "stars or downloads updated")
+			say(r.FullName, false, "stars, downloads or the owner's id updated")
 		default:
 			say(r.FullName, false, "up to date")
 		}
@@ -373,18 +383,31 @@ func skipList(skipped []Skip) string {
 
 // snapshot is a new addon in the registry.
 func snapshot(e Entry, r Repo, key string, now int64) Addon {
-	return Addon{Entry: e, Repo: r.Name(), RepoID: r.ID, Key: key, Stars: r.Stars, AddedAt: now, UpdatedAt: now}
+	return Addon{Entry: e, Repo: r.Name(), RepoID: r.ID, OwnerID: r.Owner.ID, Key: key, Stars: r.Stars, AddedAt: now, UpdatedAt: now}
 }
 
 // advance is the snapshot after this run: the entry as the release has it now, the build it
 // replaces kept as previous.
 func advance(a Addon, e Entry, r Repo, key string, now int64) Addon {
-	next := Addon{Entry: e, Repo: r.Name(), RepoID: r.ID, Key: key, Stars: r.Stars, Previous: a.Previous, AddedAt: a.AddedAt, UpdatedAt: a.UpdatedAt}
+	next := Addon{Entry: e, Repo: r.Name(), RepoID: r.ID, OwnerID: r.Owner.ID, Key: key, Stars: r.Stars, Previous: a.Previous, AddedAt: a.AddedAt, UpdatedAt: a.UpdatedAt}
+	if next.OwnerID == 0 {
+		next.OwnerID = a.OwnerID
+	}
 	if e.Digest != a.Digest {
 		next.Previous = &Prior{Version: a.Version, Digest: a.Digest}
 		next.UpdatedAt = now
 	}
 	return next
+}
+
+// ownerID is the account the snapshots of one repository name, 0 when none of them does.
+func ownerID(have []Addon) int64 {
+	for _, a := range have {
+		if a.OwnerID != 0 {
+			return a.OwnerID
+		}
+	}
+	return 0
 }
 
 // wide is the wide permissions next asks for that before did not.

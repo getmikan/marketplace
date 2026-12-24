@@ -95,8 +95,11 @@ type Addon struct {
 	Entry
 	Repo   string `json:"repo"`
 	RepoID int64  `json:"repo_id"`
-	Key    string `json:"key,omitempty"`
-	Stars  int    `json:"stars"`
+	// OwnerID is GitHub's id of the account the repository belongs to: a name freed on GitHub
+	// can be taken by somebody else, an id cannot. 0 in a snapshot from before the field.
+	OwnerID int64  `json:"owner_id,omitempty"`
+	Key     string `json:"key,omitempty"`
+	Stars   int    `json:"stars"`
 	// Downloads is how many times the image was pulled, as the page of its GitHub package
 	// counts it, to two significant digits (RoundCount): no telemetry of panels, and no
 	// commit with every pull. 0 for an image elsewhere.
@@ -366,7 +369,7 @@ func (a Addon) Check() error {
 	switch {
 	case !repoRe.MatchString(a.Repo):
 		return fmt.Errorf("addon %s: repo %q is not github.com/<owner>/<repo>", a.ID, a.Repo)
-	case a.RepoID <= 0:
+	case a.RepoID <= 0 || a.OwnerID < 0:
 		return fmt.Errorf("addon %s: no repo_id", a.ID)
 	case a.Key != "" && !validKey(a.Key):
 		return fmt.Errorf("addon %s: key is not a base64 Ed25519 public key", a.ID)
