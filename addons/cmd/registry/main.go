@@ -7,7 +7,8 @@
 //	    commits to main what may go there by itself and opens or brings up to date the pull requests
 //	    for the rest. It says what it made of every repository in the log and the run's summary
 //	registry check -root registry [-previous DIR]
-//	    says whether a release can be made of a checkout, for a pull request: no key is needed
+//	    says whether a release can be made of a checkout, for a pull request: no key is needed. With
+//	    DIR, the files of the last release, also whether its addons and versions stay what they were
 //	MARKETPLACE_COMMUNITY_KEY=… registry build -root registry -previous DIR -out dist [-first]
 //	    signs the release: DIR has the files of the last one, whose number the root goes on from.
 //	    The very first release has none and says so with -first

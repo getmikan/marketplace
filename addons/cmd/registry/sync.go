@@ -5,12 +5,23 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"math/rand/v2"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/getmikan/marketplace/addons/internal/github"
 	"github.com/getmikan/marketplace/addons/internal/registry"
 )
+
+// strangersMax is how many repositories new to the registry a run reads. Anybody puts the topic on as
+// many as he likes, and the workflow's token has a thousand requests an hour: spent on those, they
+// would be missing for the new versions of the addons the registry has, and for the commit.
+const strangersMax = 40
+
+// errNotRead is why a new repository is left out: which ones are read is chance, so that no crowd of
+// them keeps an author waiting for good.
+var errNotRead = fmt.Errorf("not read in this run: over %d repositories are new to the registry, and a run takes that many of them", strangersMax)
 
 func (c command) sync(ctx context.Context, args []string) error {
 	fs := flag.NewFlagSet("sync", flag.ContinueOnError)
@@ -64,13 +75,26 @@ func (c command) plan(ctx context.Context, gh *github.Client, tree *registry.Tre
 	if err != nil {
 		return registry.Plan{}, err
 	}
-	found := map[int64]registry.Read{}
-	for _, repo := range repos {
-		if _, have := known[repo.ID]; !have {
-			found[repo.ID] = read(ctx, gh, &repo)
+	strangers := slices.DeleteFunc(repos, func(repo github.Repo) bool {
+		_, have := known[repo.ID]
+		return have
+	})
+	return registry.MakePlan(registry.State{Tree: tree, PRs: prs}, known, readStrangers(ctx, gh, strangers), c.now()), nil
+}
+
+// readStrangers reads repositories the registry has nothing of, strangersMax of them at most.
+func readStrangers(ctx context.Context, gh *github.Client, repos []github.Repo) map[int64]registry.Read {
+	rand.Shuffle(len(repos), func(i, j int) { repos[i], repos[j] = repos[j], repos[i] })
+	found, left := map[int64]registry.Read{}, strangersMax
+	for i := range repos {
+		rd := registry.Read{Repo: &repos[i], Err: errNotRead}
+		if repos[i].Closed() == "" && left > 0 {
+			rd = read(ctx, gh, &repos[i])
+			left--
 		}
+		found[repos[i].ID] = rd
 	}
-	return registry.MakePlan(registry.State{Tree: tree, PRs: prs}, known, found, c.now()), nil
+	return found
 }
 
 // read reads the release of a repository, nothing when that is gone or closed.

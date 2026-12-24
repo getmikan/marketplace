@@ -85,6 +85,9 @@ func asks(m *manifest.Manifest) []string {
 		if p.Objects != "" {
 			item += " with objects " + p.Objects
 		}
+		if len(p.Refs) > 0 {
+			item += " of " + strings.Join(p.Refs, ", ")
+		}
 		if len(p.Fields) > 0 {
 			item += " with fields " + strings.Join(p.Fields, ", ")
 		}
@@ -99,7 +102,7 @@ func asks(m *manifest.Manifest) []string {
 	for _, rule := range m.Egress {
 		items = append(items, fmt.Sprintf("egress to %s, ports %v", rule.Host, rule.Ports))
 	}
-	for _, point := range m.Contributes.Paths {
+	for _, point := range slices.Concat(m.Contributes.Paths, m.Contributes.Unsupported) {
 		items = append(items, "contributes "+point)
 	}
 	return items

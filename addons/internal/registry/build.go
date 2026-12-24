@@ -45,6 +45,25 @@ func (t *Tree) CheckGone(last trustdoc.Root) error {
 	return nil
 }
 
+// CheckKept refuses an addon that is another one than last, its doc of the last release: in a namespace of
+// another account, or with other bytes for a version servers have. No release of an author gets that far,
+// so somebody put it into Git by hand.
+func (t *Tree) CheckKept(last trustdoc.Addon) error {
+	l, listed := t.listings[last.Ref]
+	if !listed || t.revoked.Revokes(last.Ref) {
+		return nil // CheckGone
+	}
+	if l.OwnerID != last.OwnerID {
+		return fmt.Errorf("%s is published for the account %d of GitHub, not for %d: a namespace has one owner", last.Ref, last.OwnerID, l.OwnerID)
+	}
+	for _, v := range last.Versions {
+		if now, stays := l.version(v.Version); stays && now.ManifestSHA256 != v.ManifestSHA256 {
+			return fmt.Errorf("version %s of %s is published with other bytes: a change needs a new version", v.Version, last.Ref)
+		}
+	}
+	return nil
+}
+
 // draft is the release before its hashes. A revoked addon is not in it, whether its files are still in
 // Git or not.
 func (t *Tree) draft() (trustdoc.Draft, error) {

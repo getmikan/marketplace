@@ -15,7 +15,7 @@ import (
 func (c command) check(args []string) error {
 	fs := flag.NewFlagSet("check", flag.ContinueOnError)
 	root, key := rootFlag(fs), keyFlag(fs)
-	previous := fs.String("previous", "", "the directory with the files of the last release, to see that no addon is gone")
+	previous := fs.String("previous", "", "the directory with the files of the last release, to see that its addons and their versions are what they were")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -32,7 +32,7 @@ func (c command) check(args []string) error {
 			return err
 		}
 		if last != nil {
-			if err := tree.CheckGone(*last); err != nil {
+			if err := checkLast(tree, *previous, *last); err != nil {
 				return err
 			}
 		}
@@ -61,6 +61,11 @@ func (c command) build(args []string) error {
 	last, err := c.lastRoot(*previous, *key)
 	if err != nil {
 		return err
+	}
+	if last != nil {
+		if err := checkLast(tree, *previous, *last); err != nil {
+			return err
+		}
 	}
 	files, err := c.release(tree, last, *first, *key)
 	if err != nil {
@@ -92,12 +97,30 @@ func (c command) release(tree *registry.Tree, last *trustdoc.Root, first bool, k
 	case last != nil && first:
 		return nil, fmt.Errorf("the registry of v3 is out already, with root %d: -first is for the very first release", last.Seq)
 	case last != nil:
-		if err := tree.CheckGone(*last); err != nil {
-			return nil, err
-		}
 		seq = last.Seq + 1
 	}
 	return tree.Publish(seq, signer, c.now())
+}
+
+// checkLast holds the tree to the release in dir, whose root is last.
+func checkLast(tree *registry.Tree, dir string, last trustdoc.Root) error {
+	if err := tree.CheckGone(last); err != nil {
+		return err
+	}
+	for _, e := range last.Addons {
+		body, err := trustdoc.ReadFile(filepath.Join(dir, e.Doc), docMax)
+		if err != nil {
+			return fmt.Errorf("the last release: %w", err)
+		}
+		addon, err := trustdoc.Registry.OpenAddon(e, body)
+		if err != nil {
+			return fmt.Errorf("the last release: %w", err)
+		}
+		if err := tree.CheckKept(addon); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (c command) sayUnlisted(tree *registry.Tree) {
@@ -122,11 +145,11 @@ func (c command) readRoot(file, key string) (*trustdoc.Root, error) {
 	if err != nil {
 		return nil, err
 	}
-	body, err := trustdoc.ReadFile(file, rootMax)
+	body, err := trustdoc.ReadFile(file, docMax)
 	if err != nil {
 		return nil, err
 	}
-	sig, err := trustdoc.ReadFile(file+trustdoc.SigSuffix, rootMax)
+	sig, err := trustdoc.ReadFile(file+trustdoc.SigSuffix, docMax)
 	if err != nil {
 		return nil, fmt.Errorf("%s is there without its signature: %v", file, err)
 	}
@@ -134,5 +157,5 @@ func (c command) readRoot(file, key string) (*trustdoc.Root, error) {
 	return &root, err
 }
 
-// rootMax bounds the file of a root.
-const rootMax = 1 << 20
+// docMax bounds the file of a root and that of an addon's doc.
+const docMax = 1 << 20

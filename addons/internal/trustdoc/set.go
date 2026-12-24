@@ -50,7 +50,7 @@ func (s *Set) addAddon(o Origin, files Files, e Entry, now time.Time) error {
 	if err != nil {
 		return err
 	}
-	a, err := o.openAddon(e, body)
+	a, err := o.OpenAddon(e, body)
 	if err != nil {
 		return err
 	}

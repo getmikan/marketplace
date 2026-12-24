@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"reflect"
 	"slices"
 
 	"github.com/Miroshka000/mikan/sdk/addon-go/manifest"
@@ -109,9 +110,25 @@ func (r *Rules) Review(prev, next *manifest.Manifest) (auto bool, why []string) 
 	for _, p := range next.Permissions {
 		why = append(why, r.permissionReasons(prev, next, p)...)
 	}
-	had := hostReasons(prev)
-	why = append(why, slices.DeleteFunc(hostReasons(next), func(reason string) bool { return slices.Contains(had, reason) })...)
+	had := append(unknownContributions(prev), hostReasons(prev)...)
+	now := append(unknownContributions(next), hostReasons(next)...) // the hosts may be thousands
+	why = append(why, slices.DeleteFunc(now, func(reason string) bool { return slices.Contains(had, reason) })...)
 	return len(why) == 0, why
+}
+
+// unknownContributions are those of a newer panel, which does with them what nobody here can tell.
+func unknownContributions(m *manifest.Manifest) []string {
+	var reasons []string
+	for _, key := range m.Contributes.Unsupported {
+		reasons = append(reasons, "contributes."+key+", which the contract does not have")
+	}
+	return reasons
+}
+
+// asksTheSame compares two permissions of a scope nobody here knows, so that any change counts.
+func asksTheSame(a, b manifest.Permission) bool {
+	a.Why, a.Optional, b.Why, b.Optional = nil, false, nil, false
+	return reflect.DeepEqual(a, b)
 }
 
 func (r *Rules) permissionReasons(prev, next *manifest.Manifest, p manifest.Permission) []string {
@@ -119,7 +136,7 @@ func (r *Rules) permissionReasons(prev, next *manifest.Manifest, p manifest.Perm
 	name := "scope " + p.Scope
 	now := r.permission(next, p)
 	if now == nil {
-		if i >= 0 { // looked at with prev
+		if i >= 0 && asksTheSame(prev.Permissions[i], p) { // looked at with prev
 			return nil
 		}
 		return []string{name + ", which the contract does not have"}
@@ -140,7 +157,8 @@ func (r *Rules) permissionReasons(prev, next *manifest.Manifest, p manifest.Perm
 	return now.manualIf(had)
 }
 
-// hostReasons are the hosts the addon goes to, each with its port, and those the bot links to.
+// hostReasons are the hosts the addon goes to, each with its port, those the bot links to and those
+// the settings offer.
 func hostReasons(m *manifest.Manifest) []string {
 	var reasons []string
 	for _, rule := range m.Egress {
@@ -153,5 +171,5 @@ func hostReasons(m *manifest.Manifest) []string {
 			reasons = append(reasons, "links of the bot to "+host)
 		}
 	}
-	return reasons
+	return append(reasons, offeredHosts(m.Settings)...)
 }
