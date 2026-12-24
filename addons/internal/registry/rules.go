@@ -85,7 +85,7 @@ func (l Listing) again(src *Source, have trustdoc.Version) (proposal, error) {
 func (l Listing) moved(repo github.Repo) []string {
 	switch {
 	case l.RepoID != repo.ID:
-		return []string{fmt.Sprintf("the addon comes from another repository, %s (it was %s)", repo.Name(), l.Repo)}
+		return []string{fmt.Sprintf("the addon comes from another repository, %s with id %d (it was %s with id %d)", repo.Name(), repo.ID, l.Repo, l.RepoID)}
 	case l.Repo != repo.Name():
 		return []string{fmt.Sprintf("the repository is now %s (it was %s)", repo.Name(), l.Repo)}
 	}
