@@ -81,12 +81,16 @@ release of every repository with the topic `mikan-addon`. The rules are in `inte
 - A new version that asks for nothing new goes to main by itself, and so does a new key with a
   rotation the old one signed (`mikan-addon rotate`).
 - A pull request waits for a maintainer when the addon or its author is new, a scope is one the
-  contract wants looked at, a host is new in `egress` or `bot.links`, the key changes without a
-  rotation, or the repository is another one or has another name. Close it with the label
+  contract wants looked at or reaches further than the last time it was, a host is new in `egress`,
+  in `bot.links` or among the values the author himself writes into the settings, the key changes
+  without a rotation, or the repository is another one or has another name. Close it with the label
   `rejected` to turn the change down.
 - Payment providers, the scopes a registry never takes, reserved namespaces, images outside of public
   registries, older versions and other bytes of a version that is out are refused. The summary of
   the run says why.
+- A run reads forty repositories new to the registry, picked by chance when there are more: the topic
+  is anybody's, and the token of the workflow has a thousand requests an hour. The addons the
+  registry has are read every time.
 - An addon never goes away by itself: servers stop what is gone from the root. A repository that is
   deleted, private or archived leaves the addon as it is. To take one back, add it to `refs` of
   `v3/revoked.json`, which has the form of `revoked.v3.json` above.

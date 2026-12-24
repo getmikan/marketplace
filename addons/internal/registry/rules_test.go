@@ -92,6 +92,10 @@ func TestRefused(t *testing.T) {
 		"a mask": {func(t *testing.T, w *world) *author {
 			return newAuthor("acme/shop", 1, 100).release(t, "acme/shop", "1.1.0", "acme", fields{"egress": []any{fields{"host": "*.acme.dev"}}})
 		}, "a mask"},
+		"texts that fill the index": {func(t *testing.T, w *world) *author {
+			long := strings.Repeat("<", 2000)
+			return newAuthor("acme/shop", 1, 100).release(t, "acme/shop", "1.1.0", "acme", fields{"description": fields{"en": long, "ru": long}})
+		}, "/description: the name and the description take"},
 		"an older version": {func(t *testing.T, w *world) *author {
 			return newAuthor("acme/shop", 1, 100).release(t, "acme/shop", "0.9.0", "acme", nil)
 		}, "not newer than 1.0.0"},
@@ -135,6 +139,15 @@ func TestRefused(t *testing.T) {
 	}
 }
 
+// manyPorts are more new ways out than a pull request lists.
+func manyPorts() []any {
+	hosts := make([]any, egressMax)
+	for i := range hosts {
+		hosts[i] = fields{"host": string(rune('a'+i)) + ".acme.dev", "ports": []any{443, 8443, 9443, 10443}}
+	}
+	return hosts
+}
+
 // TestLooked: what waits for a person, and why.
 func TestLooked(t *testing.T) {
 	for name, c := range map[string]struct {
@@ -156,6 +169,9 @@ func TestLooked(t *testing.T) {
 		"another key": {func(t *testing.T) *author {
 			return newAuthor("acme/shop", 1, 100).release(t, "acme/shop", "1.1.0", "acme2", nil)
 		}, []string{fpOf("acme"), fpOf("acme2"), "without a rotation"}},
+		"another key among a hundred ports": {func(t *testing.T) *author {
+			return newAuthor("acme/shop", 1, 100).release(t, "acme/shop", "1.1.0", "acme2", fields{"egress": manyPorts()})
+		}, []string{"the key of acme is now " + fpOf("acme2") + ", it was " + fpOf("acme"), "without a rotation"}},
 		"a rotation another key signed": {func(t *testing.T) *author {
 			forged := signIn(t, addontrust.ContextPublisherRotate, "acme2", rotationOf(t, "acme", "acme", "acme2", 1).Body)
 			return newAuthor("acme/shop", 1, 100).release(t, "acme/shop", "1.1.0", "acme2", nil, forged)

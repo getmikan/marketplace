@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -56,6 +57,29 @@ func TestReleases(t *testing.T) {
 	w.now = w.now.Add(8 * 24 * time.Hour)
 	_, err = w.run("verify", "-key", textOf("registry"), w.dist)
 	refused(t, "a root past its end", err, "it ended at")
+}
+
+// TestCrowd: the topic is anybody's to put on any number of repositories, and the token has a number of
+// requests an hour. A run reads some of the new ones, and what the registry has goes on.
+func TestCrowd(t *testing.T) {
+	w := newWorld(t)
+	w.release(1, "acme/shop", "1.0.0", "")
+	if _, err := w.sync(); err != nil {
+		t.Fatal(err)
+	}
+	w.put()
+	w.release(1, "acme/shop", "1.1.0", "")
+	const crowd = strangersMax + 5
+	for id := int64(2); id < 2+crowd; id++ {
+		w.release(id, fmt.Sprintf("mallory/a%d", id), "1.0.0", "")
+	}
+	out, err := w.sync()
+	if err != nil || w.main == "" || len(w.pulls) != strangersMax {
+		t.Fatalf("main %q, %d pull requests, %v", w.main, len(w.pulls), err)
+	}
+	if n := strings.Count(out, "not read in this run"); n != crowd-strangersMax {
+		t.Errorf("%d repositories are told that they wait:\n%s", n, out)
+	}
 }
 
 func TestDryRun(t *testing.T) {
@@ -124,6 +148,21 @@ func TestBuildRefuses(t *testing.T) {
 		w.publish("-first")
 		return w
 	}
+	// put is the checkout with what another run made of acme/shop, whoever put it there.
+	put := func(owner int64, more string) func(*world) {
+		return func(w *world) {
+			other := newWorld(t)
+			other.release(1, "acme/shop", "1.0.0", more)
+			repo := other.repos[1]
+			repo.Owner.ID = owner
+			other.repos[1] = repo
+			if _, err := other.sync(); err != nil {
+				t.Fatal(err)
+			}
+			other.put()
+			w.root = other.root
+		}
+	}
 	for name, c := range map[string]struct {
 		change func(*world)
 		more   []string
@@ -152,6 +191,13 @@ func TestBuildRefuses(t *testing.T) {
 				w.t.Fatal(err)
 			}
 		}, nil, "is published and not in v3/addons/"},
+		"other bytes of a version": {put(101, `"homepage": "https://acme.dev",`), nil, "version 1.0.0 of acme/shop is published with other bytes"},
+		"a namespace handed on":    {put(202, ""), nil, "acme/shop is published for the account 101 of GitHub, not for 202"},
+		"half of the last docs": {func(w *world) {
+			if err := os.Remove(filepath.Join(w.prev, trustdoc.AddonFile("acme/shop"))); err != nil {
+				w.t.Fatal(err)
+			}
+		}, nil, trustdoc.AddonFile("acme/shop")},
 	} {
 		w := released(t)
 		c.change(w)

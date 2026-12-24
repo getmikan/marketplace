@@ -73,8 +73,8 @@ func (a *Addon) Trim(keep int) {
 	}
 }
 
-// openAddon reads the doc of an entry.
-func (o Origin) openAddon(e Entry, body []byte) (Addon, error) {
+// OpenAddon reads the doc of an entry of a root, which holds it by its sha256.
+func (o Origin) OpenAddon(e Entry, body []byte) (Addon, error) {
 	var a Addon
 	if sum := SHA256(body); sum != e.DocSHA256 {
 		return a, fmt.Errorf("%s: sha256 %s, the root has %s", e.Doc, sum, e.DocSHA256)

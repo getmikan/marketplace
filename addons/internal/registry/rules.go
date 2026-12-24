@@ -1,6 +1,7 @@
 package registry
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -21,6 +22,11 @@ const (
 	egressMax  = 16
 	maskPrefix = "*."
 )
+
+// textsMax bounds the name and the description of an addon in the root, which has those of every
+// addon and may be 1 MiB in all: without it the texts of three addons fill the root, and the
+// registry takes nothing more of anybody.
+const textsMax = 16 << 10
 
 // proposal is what a release would change in the registry. With no files it changes nothing.
 type proposal struct {
@@ -105,7 +111,7 @@ func (t *Tree) advance(src *Source, was Listing, now time.Time) (proposal, error
 		return proposal{}, err
 	}
 	next := proposal{files: github.Change{}, note: fmt.Sprintf("add %s %s", m.Ref, m.Version)}
-	_, next.why = contract.Review(prev, m)
+	// Whose the addon is comes first: a pull request does not list every reason of a long manifest.
 	if whyKey != "" {
 		next.why = append(next.why, whyKey)
 	}
@@ -114,6 +120,8 @@ func (t *Tree) advance(src *Source, was Listing, now time.Time) (proposal, error
 		next.why = append(next.why, was.moved(src.Repo)...)
 	}
 	next.why = append(next.why, foreignSource(prev, m, src.Repo)...)
+	_, asked := contract.Review(prev, m)
+	next.why = append(next.why, asked...)
 
 	list := trustdoc.Addon{Versions: []trustdoc.Version{trustdoc.NewVersion(src.Signed, m, src.PublishedAt)}, MinSafe: t.revoked.MinSafe[m.Ref]}
 	if !fresh {
@@ -193,6 +201,22 @@ func checkManifest(m *manifest.Manifest) error {
 		if strings.HasPrefix(rule.Host, maskPrefix) {
 			return fmt.Errorf("/egress/%d/host: a mask is not for the tier %s: name each host", i, addonauth.TierCommunity)
 		}
+	}
+	return checkTexts(m)
+}
+
+// checkTexts bounds what the addon takes of the root, by the bytes the root has it in.
+func checkTexts(m *manifest.Manifest) error {
+	size := 0
+	for _, text := range []manifest.Text{m.Name, m.Description} {
+		b, err := json.Marshal(text)
+		if err != nil {
+			return err
+		}
+		size += len(b)
+	}
+	if size > textsMax {
+		return fmt.Errorf("/description: the name and the description take %d bytes of the registry's index in all their languages, at most %d", size, textsMax)
 	}
 	return nil
 }
