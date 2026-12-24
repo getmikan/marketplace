@@ -9,7 +9,8 @@
 # raise the version in each of their adapter.json files, or the release plan (cmd/index
 # plan) refuses the catalog; the pull request's plan check (ci.yml) fails until then. The
 # telegram tool's version is the mikan release it builds, so its base images move with the
-# next release of the bot, in a pull request of their own.
+# next release of the bot, in a pull request of their own. The adapters of addons/payments
+# have one Dockerfile: with it goes the version in each of their mikan.addon.json files.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -26,7 +27,7 @@ updates:
   # A new digest under the same tag has no semver type, and a group limited to minor and
   # patch leaves it to pull requests of its own: the image groups take every update.
   - package-ecosystem: docker
-    directories: ["/payments/*"]
+    directories: ["/payments/*", "/addons/payments"]
     schedule:
       interval: weekly
     cooldown:
@@ -46,7 +47,7 @@ updates:
       tools:
         patterns: ["*"]
   - package-ecosystem: gomod
-    directory: /
+    directories: ["/", "/addons"]
     schedule:
       interval: weekly
     cooldown:

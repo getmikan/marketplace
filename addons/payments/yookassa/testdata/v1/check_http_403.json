@@ -1,0 +1,35 @@
+{
+  "name": "check_http_403",
+  "op": "check",
+  "settings": {
+    "shop_id": "123456"
+  },
+  "secrets": {
+    "secret_key": "live_ykSECRETvalue000"
+  },
+  "body": {},
+  "provider": [
+    {
+      "method": "GET",
+      "url": "https://api.yookassa.ru/v3/me",
+      "headers": {
+        "Authorization": "Basic MTIzNDU2OmxpdmVfeWtTRUNSRVR2YWx1ZTAwMA==",
+        "Content-Type": "application/json"
+      },
+      "answer": {
+        "status": 403,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": "{\"type\":\"error\",\"id\":\"ab5a11cd-13cc-4e33-af8b-75a74e18dd09\",\"code\":\"forbidden\",\"description\":\"in words\"}"
+      }
+    }
+  ],
+  "v1": {
+    "status": 422,
+    "body": {
+      "code": "yookassa_forbidden",
+      "message": "YooKassa refused the request (HTTP 403, forbidden)"
+    }
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "name": "webhook_forged_body",
+  "op": "webhook",
+  "settings": {},
+  "secrets": {
+    "api_key": "rpk_live_abc123def456",
+    "signing_secret": "whsec_signing_secret_value"
+  },
+  "body": {
+    "body": "eyJldmVudF90eXBlIjoicGF5bWVudC5wYWlkIiwicGF5bWVudF9pZCI6InBheV9hMWIyYzNkNC1lNWY2LTc4OTAtYWJjZC1lZjEyMzQ1Njc4OTAiLCJvcmRlcl9pZCI6Im1pa2FuLTQyMTciLCJzdGF0dXMiOiJwYWlkIiwiYW1vdW50IjoiMTk5LjAwIiwiY3VycmVuY3kiOiJSVUIifQ==",
+    "headers": {
+      "Content-Type": [
+        "application/json"
+      ],
+      "X-Signature": [
+        "baf29eaaa81f7b7447a00bc8c61fd0ab6be9ea78028edece726a9c91b336a523"
+      ],
+      "X-Timestamp": [
+        "1767225600"
+      ]
+    },
+    "remote_ip": "203.0.113.5"
+  },
+  "provider": [],
+  "ignore": [
+    "X-Nonce"
+  ],
+  "v1": {
+    "status": 400,
+    "body": {
+      "code": "bad_request",
+      "message": "the signature does not match the signing secret"
+    }
+  }
+}

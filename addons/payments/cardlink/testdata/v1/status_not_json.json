@@ -1,0 +1,37 @@
+{
+  "name": "status_not_json",
+  "op": "status",
+  "settings": {
+    "shop_id": "LXZv3R7Q8B"
+  },
+  "secrets": {
+    "api_token": "72|golden-cardlink-token-for-tests"
+  },
+  "body": {
+    "external_id": "GkLWvKx3"
+  },
+  "provider": [
+    {
+      "method": "GET",
+      "url": "https://cardlink.link/api/v1/bill/status?id=GkLWvKx3",
+      "headers": {
+        "Accept": "application/json",
+        "Authorization": "Bearer 72|golden-cardlink-token-for-tests"
+      },
+      "answer": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "text/html"
+        },
+        "body": "<html>It works</html>"
+      }
+    }
+  ],
+  "v1": {
+    "status": 502,
+    "body": {
+      "code": "provider_unavailable",
+      "message": "Cardlink gave an unexpected answer"
+    }
+  }
+}

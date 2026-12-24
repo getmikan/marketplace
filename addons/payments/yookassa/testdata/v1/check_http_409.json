@@ -1,0 +1,35 @@
+{
+  "name": "check_http_409",
+  "op": "check",
+  "settings": {
+    "shop_id": "123456"
+  },
+  "secrets": {
+    "secret_key": "live_ykSECRETvalue000"
+  },
+  "body": {},
+  "provider": [
+    {
+      "method": "GET",
+      "url": "https://api.yookassa.ru/v3/me",
+      "headers": {
+        "Authorization": "Basic MTIzNDU2OmxpdmVfeWtTRUNSRVR2YWx1ZTAwMA==",
+        "Content-Type": "application/json"
+      },
+      "answer": {
+        "status": 409,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": "{\"type\":\"error\",\"id\":\"ab5a11cd-13cc-4e33-af8b-75a74e18dd09\",\"code\":\"idempotence_key_reused\",\"description\":\"in words\"}"
+      }
+    }
+  ],
+  "v1": {
+    "status": 422,
+    "body": {
+      "code": "yookassa_idempotence_key_reused",
+      "message": "YooKassa refused the request (HTTP 409, idempotence_key_reused)"
+    }
+  }
+}

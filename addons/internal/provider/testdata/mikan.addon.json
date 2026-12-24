@@ -1,0 +1,37 @@
+{
+  "manifest": 3,
+  "ref": "getmikan/example",
+  "version": "3.0.0",
+  "name": {"ru": "Пример", "en": "Example"},
+  "description": {"ru": "Адаптер тестов библиотеки", "en": "The adapter of the library's tests"},
+  "homepage": "https://github.com/getmikan/marketplace/tree/main/addons/payments",
+  "source": {"repo": "github.com/getmikan/marketplace", "commit": "0000000000000000000000000000000000000000"},
+  "publisher": {"ns": "getmikan", "key": "ed25519:MCowBQYDK2VwAyEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="},
+  "engines": {"addon-api": ">=3.0 <4"},
+  "runtime": {
+    "type": "container",
+    "image": "ghcr.io/getmikan/adapter-example",
+    "digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+    "mem_mb": 64,
+    "cpus": 0.25
+  },
+  "secrets": {
+    "key": {"title": {"ru": "Ключ", "en": "Key"}, "hosts": ["api.example.com"], "inject": {"header": "Authorization", "format": "Bearer {}"}}
+  },
+  "settings": {
+    "type": "object",
+    "properties": {
+      "shop": {"type": "string", "pattern": "^[0-9]{1,20}$", "title": {"ru": "Магазин", "en": "Shop"}},
+      "test": {"type": "boolean", "title": {"ru": "Тест", "en": "Test"}}
+    },
+    "required": ["shop"]
+  },
+  "contributes": {
+    "payment": {
+      "currencies": ["RUB"],
+      "capabilities": ["webhook", "refund", "receipt_email"],
+      "api_hosts": ["api.example.com"],
+      "checkout_hosts": ["pay.example.com"]
+    }
+  }
+}

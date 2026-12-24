@@ -1,0 +1,27 @@
+{
+  "name": "webhook_not_form",
+  "op": "webhook",
+  "settings": {
+    "shop_id": "LXZv3R7Q8B"
+  },
+  "secrets": {
+    "api_token": "72|golden-cardlink-token-for-tests"
+  },
+  "body": {
+    "body": "JXp6",
+    "headers": {
+      "Content-Type": [
+        "application/x-www-form-urlencoded"
+      ]
+    },
+    "remote_ip": "203.0.113.5"
+  },
+  "provider": [],
+  "v1": {
+    "status": 400,
+    "body": {
+      "code": "bad_request",
+      "message": "not a Cardlink postback"
+    }
+  }
+}

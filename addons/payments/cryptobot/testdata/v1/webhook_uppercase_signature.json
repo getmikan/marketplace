@@ -1,0 +1,24 @@
+{
+  "name": "webhook_uppercase_signature",
+  "op": "webhook",
+  "settings": {},
+  "secrets": {
+    "token": "12345:AAcryptoTOKENvalue"
+  },
+  "body": {
+    "body": "eyJ1cGRhdGVfaWQiOjEsInVwZGF0ZV90eXBlIjoiaW52b2ljZV9wYWlkIiwicmVxdWVzdF9kYXRlIjoiMjAyNi0xMi0yNFQxMDowMDowMC4wMDBaIiwicGF5bG9hZCI6eyJpbnZvaWNlX2lkIjo3LCJoYXNoIjoiSVY3IiwiY3VycmVuY3lfdHlwZSI6ImZpYXQiLCJzdGF0dXMiOiJwYWlkIiwiZmlhdCI6IlJVQiIsImFtb3VudCI6IjE5OS4wMCIsInBheWxvYWQiOiJtaWthbi00MjE3IiwiYm90X2ludm9pY2VfdXJsIjoiaHR0cHM6Ly90Lm1lL0NyeXB0b0JvdD9zdGFydD1JVjcifX0=",
+    "headers": {
+      "Crypto-Pay-Api-Signature": [
+        "3D2644AF5BC10F6F5E28D2476C3D26EBAB92EF8090BE5E9186A6199EC5402950"
+      ]
+    },
+    "remote_ip": "203.0.113.7"
+  },
+  "provider": [],
+  "v1": {
+    "status": 200,
+    "body": {
+      "external_id": "7"
+    }
+  }
+}

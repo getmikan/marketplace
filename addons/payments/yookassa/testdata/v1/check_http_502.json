@@ -1,0 +1,35 @@
+{
+  "name": "check_http_502",
+  "op": "check",
+  "settings": {
+    "shop_id": "123456"
+  },
+  "secrets": {
+    "secret_key": "live_ykSECRETvalue000"
+  },
+  "body": {},
+  "provider": [
+    {
+      "method": "GET",
+      "url": "https://api.yookassa.ru/v3/me",
+      "headers": {
+        "Authorization": "Basic MTIzNDU2OmxpdmVfeWtTRUNSRVR2YWx1ZTAwMA==",
+        "Content-Type": "application/json"
+      },
+      "answer": {
+        "status": 502,
+        "headers": {
+          "Content-Type": "text/html"
+        },
+        "body": "<html>Bad Gateway</html>"
+      }
+    }
+  ],
+  "v1": {
+    "status": 502,
+    "body": {
+      "code": "provider_unavailable",
+      "message": "YooKassa answered HTTP 502"
+    }
+  }
+}

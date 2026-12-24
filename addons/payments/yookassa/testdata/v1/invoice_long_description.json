@@ -1,0 +1,45 @@
+{
+  "name": "invoice_long_description",
+  "op": "invoice",
+  "settings": {
+    "shop_id": "123456"
+  },
+  "secrets": {
+    "secret_key": "live_ykSECRETvalue000"
+  },
+  "body": {
+    "amount": 19900,
+    "currency": "RUB",
+    "description": "Месяц <1&2> Месяц <1&2> Месяц <1&2> Месяц <1&2> Месяц <1&2> Месяц <1&2> Месяц <1&2> Месяц <1&2> Месяц <1&2> Месяц <1&2> Месяц <1&2> Месяц <1&2> Месяц <1&2> Месяц <1&2> Месяц <1&2> Месяц <1&2> Месяц <1&2> Месяц <1&2> Месяц <1&2> Месяц <1&2> ",
+    "idempotency_key": "mikan-4217",
+    "payment_id": 4217,
+    "return_url": "https://panel.example.com/tg",
+    "webhook_url": "https://panel.example.com/s9Hj/pay/addon/yookassa/tok"
+  },
+  "provider": [
+    {
+      "method": "POST",
+      "url": "https://api.yookassa.ru/v3/payments",
+      "headers": {
+        "Authorization": "Basic MTIzNDU2OmxpdmVfeWtTRUNSRVR2YWx1ZTAwMA==",
+        "Content-Type": "application/json",
+        "Idempotence-Key": "mikan-4217"
+      },
+      "body": "{\"amount\":{\"value\":\"199.00\",\"currency\":\"RUB\"},\"capture\":true,\"confirmation\":{\"return_url\":\"https://panel.example.com/tg\",\"type\":\"redirect\"},\"description\":\"Месяц \\u003c1\\u00262\\u003e Месяц \\u003c1\\u00262\\u003e Месяц \\u003c1\\u00262\\u003e Месяц \\u003c1\\u00262\\u003e Месяц \\u003c1\\u00262\\u003e Месяц \\u003c1\\u00262\\u003e Месяц \\u003c1\\u00262\\u003e Месяц \\u003c1\\u00262\\u003e Месяц \\u003c1\\u00262\\u003e Месяц \\u003c1\\u00262\\u003e Месяц \\u003c1\",\"metadata\":{\"mikan_payment_id\":\"4217\"}}",
+      "answer": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": "{\"id\":\"2f1c0000-000f-5000-8000-000000000001\",\"status\":\"pending\",\"amount\":{\"value\":\"199.00\",\"currency\":\"RUB\"},\"confirmation\":{\"type\":\"redirect\",\"confirmation_url\":\"https://yoomoney.ru/checkout/payments/v2/contract?orderId=2f1c0000-000f-5000-8000-000000000001\"},\"created_at\":\"2026-12-24T10:00:00.000Z\",\"paid\":false,\"refundable\":false,\"test\":false}"
+      }
+    }
+  ],
+  "v1": {
+    "status": 200,
+    "body": {
+      "external_id": "2f1c0000-000f-5000-8000-000000000001",
+      "pay_url": "https://yoomoney.ru/checkout/payments/v2/contract?orderId=2f1c0000-000f-5000-8000-000000000001"
+    }
+  }
+}

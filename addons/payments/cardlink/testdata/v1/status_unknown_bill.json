@@ -1,0 +1,37 @@
+{
+  "name": "status_unknown_bill",
+  "op": "status",
+  "settings": {
+    "shop_id": "LXZv3R7Q8B"
+  },
+  "secrets": {
+    "api_token": "72|golden-cardlink-token-for-tests"
+  },
+  "body": {
+    "external_id": "Unknown12"
+  },
+  "provider": [
+    {
+      "method": "GET",
+      "url": "https://cardlink.link/api/v1/bill/status?id=Unknown12",
+      "headers": {
+        "Accept": "application/json",
+        "Authorization": "Bearer 72|golden-cardlink-token-for-tests"
+      },
+      "answer": {
+        "status": 403,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": "{\"success\":false,\"message\":\"api:error.bill_not_found\"}"
+      }
+    }
+  ],
+  "v1": {
+    "status": 404,
+    "body": {
+      "code": "not_found",
+      "message": "Cardlink has no such bill"
+    }
+  }
+}

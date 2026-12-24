@@ -1,0 +1,25 @@
+{
+  "name": "webhook_refund",
+  "op": "webhook",
+  "settings": {},
+  "secrets": {
+    "api_key": "trb_KEY-for-tests_7f3a9c"
+  },
+  "body": {
+    "body": "eyJuYW1lIjoiZGlnaXRhbF9wcm9kdWN0X3JlZnVuZGVkIiwicGF5bG9hZCI6eyJwcm9kdWN0X2lkIjoxMSwicHVyY2hhc2VfaWQiOjc4OTAxLCJ0ZWxlZ3JhbV91c2VyX2lkIjo3MDEyMzQ1Njc4fX0=",
+    "headers": {
+      "Content-Type": [
+        "application/json"
+      ],
+      "Trbt-Signature": [
+        "4b9866722b2bc6ab5529c71cc83a471a35af82316260c68f67ec6d2d1a33a69e"
+      ]
+    },
+    "remote_ip": "203.0.113.7"
+  },
+  "provider": [],
+  "v1": {
+    "status": 200,
+    "body": {}
+  }
+}

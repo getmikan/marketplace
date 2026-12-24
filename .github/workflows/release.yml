@@ -3,6 +3,16 @@ name: release
 # A merged change on main publishes a signed catalog under an automatic tag.
 # Adapter image tags come from each adapter.json; only changed images are pushed.
 #
+# A release carries two catalogs side by side: index.json of protocols 1 and 2, and the set of files
+# of protocol v3 (addons/, index.v3.json and what it leads to). The one that does not change goes on
+# from the last release byte for byte. Until v3 is published, once and by hand with first_v3, none of
+# its jobs run and none of its keys and environments are asked for. After that a release waits as a
+# draft until the job timestamp has signed the freshness of its root, and a failed plan of v3 turns
+# the run red but does not hold the catalog of protocol 2 back: v3 then goes on as it is.
+#
+# dry_run, from any branch, builds the images and both catalogs with throwaway keys and publishes
+# nothing.
+#
 # Every action is pinned to a commit (the comment is the version it was), and binfmt and
 # buildkit to a digest; dependabot (.github/dependabot.yml) proposes the new commits. Each
 # job has the permissions it needs and no more. No job takes a cache: not setup-go's
@@ -13,22 +23,34 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      first_v3:
+        description: Publish the catalog of protocol v3 for the first time
+        type: boolean
+        default: false
+      dry_run:
+        description: Build everything with throwaway keys and publish nothing
+        type: boolean
+        default: false
 
+# A dry run stands in a queue of its own: a run that waits is dropped for a newer one of its group.
 concurrency:
-  group: marketplace-release-main
+  group: ${{ inputs.dry_run && format('marketplace-dry-run-{0}', github.ref) || 'marketplace-release-main' }}
   cancel-in-progress: false
 
 permissions: {}
 
 jobs:
   test:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && !inputs.dry_run
     runs-on: ubuntu-24.04
     permissions:
       contents: read
     outputs:
       adapters: ${{ steps.plan.outputs.adapters }}
       changed: ${{ steps.plan.outputs.changed }}
+      base: ${{ steps.previous.outputs.base }}
+      v3: ${{ steps.v3.outputs.v3 }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
@@ -43,7 +65,8 @@ jobs:
           if [ -n "$unformatted" ]; then echo "$unformatted"; exit 1; fi
           go vet ./...
           go test -count=1 ./...
-      - name: Read the previous signed catalog
+      - id: previous
+        name: Read the previous signed catalog
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -52,6 +75,7 @@ jobs:
           mkdir previous
           gh release download "$base" --repo "$GITHUB_REPOSITORY" --pattern index.json --pattern index.json.sig2 --dir previous
           go run ./cmd/index plan -previous previous/index.json -base "$base" -out plan.json > /dev/null
+          echo "base=$base" >> "$GITHUB_OUTPUT"
       - id: plan
         run: |
           {
@@ -65,6 +89,82 @@ jobs:
           name: release-plan
           path: plan.json
           retention-days: 35
+      # Whether v3 is published is the last release's to say. The floor of its root in Git says so
+      # as well: a last release that has lost v3 must stop the next one, not take v3 off for good.
+      - id: v3
+        name: Look for the catalog of v3 in the last release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ steps.previous.outputs.base }}
+        run: |
+          files="$(gh release view "$BASE" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')"
+          v3=false
+          if grep -qx 'index\.v3\.json' <<< "$files" || jq -e '.seq > 0' addons/root-floor.v3.json > /dev/null; then v3=true; fi
+          echo "v3=$v3" >> "$GITHUB_OUTPUT"
+
+  # The plan of v3 is a job apart, so that its failure leaves the catalog of protocol 2 alone. The
+  # first plan after the first publication fails until the floor of the root is in Git, for one.
+  plan-v3:
+    needs: test
+    if: ${{ !cancelled() && (inputs.dry_run || needs.test.result == 'success' && (inputs.first_v3 || needs.test.outputs.v3 == 'true')) }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      due: ${{ steps.plan.outputs.due }}
+      build: ${{ steps.plan.outputs.build }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: addons/go.mod
+          cache: false
+      - working-directory: addons
+        run: |
+          go vet ./...
+          go test -count=1 ./...
+          go build -o "$RUNNER_TEMP/catalog" ./cmd/catalog
+      - if: ${{ !inputs.dry_run }}
+        name: Check the addons and plan from the last release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ needs.test.outputs.base }}
+          FIRST: ${{ inputs.first_v3 }}
+        run: |
+          mkdir previous
+          gh release download "$BASE" --repo "$GITHUB_REPOSITORY" --dir previous --pattern 'index.*' --pattern 'addon.*' --pattern 'publisher.*' --pattern 'manifest.*'
+          "$RUNNER_TEMP/catalog" check -dir addons -previous previous >> "$GITHUB_STEP_SUMMARY"
+          args=()
+          if [ "$FIRST" = true ]; then args+=(-first); fi
+          "$RUNNER_TEMP/catalog" plan -dir addons -previous previous -base "$BASE" -out plan.json "${args[@]}"
+      - if: ${{ inputs.dry_run }}
+        name: Check the addons and plan a first release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir previous
+          bash .github/scripts/dry-run-tree.sh "$RUNNER_TEMP/catalog" "$RUNNER_TEMP/keys"
+          "$RUNNER_TEMP/catalog" check -dir addons -previous previous >> "$GITHUB_STEP_SUMMARY"
+          "$RUNNER_TEMP/catalog" plan -dir addons -previous previous -out plan.json -first
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-plan-v3
+          path: plan.json
+          retention-days: 35 # as the plan of protocol 2
+      # Last: whoever reads these outputs takes the plan for made.
+      - id: plan
+        run: |
+          {
+            echo "due=$(jq .release plan.json)"
+            echo "build=$(jq -c .build plan.json)"
+          } >> "$GITHUB_OUTPUT"
+          {
+            echo "### The catalog of protocol v3"
+            jq -r 'if .release then .reasons[] else "nothing has changed" end | "- " + .' plan.json
+          } >> "$GITHUB_STEP_SUMMARY"
 
   image:
     needs: test
@@ -136,33 +236,152 @@ jobs:
           path: digests/${{ matrix.adapter.id }}
           retention-days: 35 # as the plan's
 
-  # Only once every changed image is pushed: with nothing to build the image job is skipped,
-  # and so is this one.
-  publish:
-    needs: [test, image]
+  # The images of v3, all from addons/ alone. A version is pushed once and never again: its digest is
+  # that of this very job, whatever anybody else has put under the tag.
+  image-v3:
+    needs: plan-v3
+    if: ${{ !cancelled() && needs.plan-v3.outputs.due == 'true' && needs.plan-v3.outputs.build != '[]' }}
     runs-on: ubuntu-24.04
-    # MARKETPLACE_CATALOG_KEY is a secret of the environment catalog, which deploys from main
-    # only and has a required reviewer: every publication of the catalog waits for approval.
-    environment: catalog
     permissions:
-      contents: write # creates the catalog's release
+      contents: read
+      packages: write # pushes the images to ghcr.io
+    strategy:
+      fail-fast: false
+      matrix:
+        addon: ${{ fromJSON(needs.plan-v3.outputs.build) }}
+    env:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      ID: ${{ matrix.addon.id }}
+      IMAGE: ${{ matrix.addon.image }}:${{ matrix.addon.version }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
+      # The mirror, the account and the digests are as in the job image; a new digest goes into both.
+      - if: env.DOCKERHUB_USERNAME != ''
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: ${{ env.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+        with:
+          image: mirror.gcr.io/tonistiigi/binfmt:qemu-v10.2.3@sha256:400a4873b838d1b89194d982c45e5fb3cda4593fbfd7e08a02e76b03b21166f0
+          cache-image: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          driver-opts: image=mirror.gcr.io/moby/buildkit:v0.35.2@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c
+          buildkitd-config-inline: |
+            [registry."docker.io"]
+              mirrors = ["mirror.gcr.io"]
+      - if: ${{ !inputs.dry_run }}
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - if: ${{ !inputs.dry_run }}
+        name: The version has no image yet
+        run: |
+          if found="$(docker buildx imagetools inspect "$IMAGE" 2>&1)"; then
+            echo "::error::$IMAGE is pushed already, and a version is never pushed twice: raise it, or delete it from the package if no catalog has it"
+            exit 1
+          fi
+          case "$found" in
+            *": not found"* | *"manifest unknown"* | *"name unknown"*) ;;
+            *) echo "$found"; exit 1 ;;
+          esac
+      # The question the host asks of an image, under the same limits, before the image has a tag.
+      # What is pushed after it comes from the layers this builder has made here.
+      - name: Build and ask the image what it is
+        env:
+          DIR: addons/${{ matrix.addon.dir }}
+          DOCKERFILE: addons/${{ matrix.addon.dockerfile }}
+        run: |
+          want="$(jq -cS '{ref, version, addon_api: .engines["addon-api"]}' "$DIR/mikan.addon.json")"
+          for arch in amd64 arm64; do
+            docker buildx build --platform "linux/$arch" --build-arg "ADAPTER=$ID" --file "$DOCKERFILE" --provenance=false --load --tag "self-check:$arch" addons
+            got="$(docker run --rm --pull never --network none --read-only --platform "linux/$arch" "self-check:$arch" --mikan-self-check | jq -cS .)"
+            if [ "$got" != "$want" ]; then echo "::error::the image for $arch says it is $got, and the manifest $want"; exit 1; fi
+          done
+      - if: ${{ !inputs.dry_run }}
+        id: push
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        env:
+          DOCKER_BUILD_RECORD_UPLOAD: false
+        with:
+          context: addons
+          file: addons/${{ matrix.addon.dockerfile }}
+          platforms: linux/amd64,linux/arm64
+          build-args: ADAPTER=${{ matrix.addon.id }}
+          push: true
+          tags: ${{ env.IMAGE }}
+      # A dry run pushes nothing, so its catalog names a digest no image has.
+      - name: Record digest
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          if [ "$DRY_RUN" = true ]; then DIGEST="sha256:$(printf '%s' "$IMAGE" | sha256sum | cut -d ' ' -f 1)"; fi
+          mkdir digests
+          printf '%s' "$DIGEST" > "digests/$ID"
+      # Not digest-*, which the job publish takes for the images of protocol 2: the ids are the same.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: v3-digest-${{ matrix.addon.id }}
+          path: digests/${{ matrix.addon.id }}
+          retention-days: 35 # as the plan's
+
+  # Only once every changed image is pushed, and only if one of the two catalogs has changed.
+  publish:
+    needs: [test, plan-v3, image, image-v3]
+    if: >-
+      ${{ !cancelled() && needs.test.result == 'success'
+      && (needs.image.result == 'success' || needs.image.result == 'skipped')
+      && (needs.image-v3.result == 'success' || needs.image-v3.result == 'skipped')
+      && (needs.test.outputs.changed == 'true' || needs.plan-v3.outputs.due == 'true') }}
+    runs-on: ubuntu-24.04
+    # MARKETPLACE_CATALOG_KEY is a secret of the environment catalog, which deploys from main
+    # only and has a required reviewer: every publication of the catalog waits for approval.
+    # MARKETPLACE_PUBLISHER_KEY, which signs the manifests of v3, is next to it.
+    environment: catalog
+    permissions:
+      contents: write # creates the catalog's release
+    outputs:
+      tag: ${{ steps.draft.outputs.tag }}
+      root: ${{ steps.build-v3.outputs.root || steps.copy-v3.outputs.root }}
+    env:
+      CHANGED: ${{ needs.test.outputs.changed }}
+      V3: ${{ needs.plan-v3.outputs.due == 'true' && 'build' || needs.test.outputs.v3 == 'true' && 'copy' || 'none' }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      # The module of v3 names a patch release of Go. The runner's own for the root module may be
+      # behind it, and setup-go lets Go download no other.
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version-file: go.mod
+          go-version-file: ${{ env.V3 == 'none' && 'go.mod' || 'addons/go.mod' }}
           cache: false
+      # The approval may take 30 days, and a failed job can be run again for as long: a release that
+      # came out meanwhile must not be undone, nor v3 dropped by a run from before its first one.
+      - name: Nothing has come out since the plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ needs.test.outputs.base }}
+        run: |
+          latest="$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)"
+          if [ "$latest" != "$BASE" ]; then echo "::error::$latest has come out since this run planned from $BASE: start a new run"; exit 1; fi
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-plan
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - if: env.CHANGED == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: digests
           pattern: digest-*
           merge-multiple: true
-      - name: Build and verify signed catalog
+      - if: env.CHANGED == 'true'
+        name: Build and verify signed catalog
         env:
           MARKETPLACE_CATALOG_KEY: ${{ secrets.MARKETPLACE_CATALOG_KEY }}
         run: |
@@ -173,7 +392,65 @@ jobs:
           done
           go run ./cmd/index build -plan plan.json "${args[@]}" -out dist
           go run ./cmd/index verify dist/index.json
-      - name: Publish catalog
+      # Without the freshness, for the job timestamp makes a new one.
+      - if: env.V3 != 'none'
+        name: Read the last release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ needs.test.outputs.base }}
+        run: |
+          mkdir previous
+          gh release download "$BASE" --repo "$GITHUB_REPOSITORY" --dir previous --pattern 'index.*' --pattern 'addon.*' --pattern 'publisher.*' --pattern 'manifest.*'
+      - if: env.V3 != 'none'
+        run: go -C addons build -o "$RUNNER_TEMP/catalog" ./cmd/catalog
+      - if: env.CHANGED != 'true'
+        name: Copy the catalog of protocol 2
+        run: |
+          mkdir -p dist
+          cp previous/index.json previous/index.json.sig2 dist/
+          go run ./cmd/index verify dist/index.json
+      - if: env.V3 == 'copy'
+        id: copy-v3
+        name: Copy the catalog of v3
+        run: |
+          "$RUNNER_TEMP/catalog" copy -dir addons -previous previous -out dist > root.json
+          jq -r '"root=\(.seq):\(.sha256)"' root.json >> "$GITHUB_OUTPUT"
+      - if: env.V3 == 'build'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-plan-v3
+          path: v3
+      - if: env.V3 == 'build' && needs.plan-v3.outputs.build != '[]'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: v3/digests
+          pattern: v3-digest-*
+          merge-multiple: true
+      - if: env.V3 == 'build'
+        id: build-v3
+        name: Build and sign the catalog of v3
+        env:
+          MARKETPLACE_CATALOG_KEY: ${{ secrets.MARKETPLACE_CATALOG_KEY }}
+          MARKETPLACE_PUBLISHER_KEY: ${{ secrets.MARKETPLACE_PUBLISHER_KEY }}
+        run: |
+          args=()
+          for f in v3/digests/*; do
+            if [ -f "$f" ]; then args+=(-digest "$(basename "$f")=$(cat "$f")"); fi # a revocation alone has none
+          done
+          "$RUNNER_TEMP/catalog" build -dir addons -plan v3/plan.json -previous previous -commit "$GITHUB_SHA" -out dist "${args[@]}" > root.json
+          jq -r '"root=\(.seq):\(.sha256)"' root.json >> "$GITHUB_OUTPUT"
+      - if: env.V3 != 'none'
+        id: draft
+        name: Draft the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="catalog-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Catalog $tag" --draft --generate-notes dist/*
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      - if: env.V3 == 'none'
+        name: Publish catalog
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -181,3 +458,124 @@ jobs:
           gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "Catalog $tag" --latest --generate-notes \
             dist/index.json dist/index.json.sig2
+
+  # Signs the freshness of the root the job publish has made or carried on, and of no other, and
+  # puts the release out. If it fails, the last release stays the latest, and running this job again
+  # goes on from the draft.
+  timestamp:
+    needs: [test, publish]
+    if: ${{ !cancelled() && needs.publish.result == 'success' && needs.publish.outputs.root != '' }}
+    runs-on: ubuntu-24.04
+    # MARKETPLACE_TIMESTAMP_KEY is a secret of the environment catalog-timestamp, which deploys from
+    # main only and has no reviewer: timestamp.yml signs with it every day.
+    environment: catalog-timestamp
+    concurrency:
+      group: catalog-timestamp
+      cancel-in-progress: false
+    permissions:
+      contents: write # adds the freshness to the release and publishes it
+    env:
+      TAG: ${{ needs.publish.outputs.tag }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: addons/go.mod
+          cache: false
+      - run: go -C addons build -o "$RUNNER_TEMP/catalog" ./cmd/catalog
+      # Run again much later, this job would put an old catalog back. It is then held to the floor
+      # main has by now: that of the run's own commit is as old as the draft.
+      - name: Read the draft and the floor of the root
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ needs.test.outputs.base }}
+        run: |
+          latest="$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)"
+          if [ "$latest" != "$BASE" ] && [ "$latest" != "$TAG" ]; then
+            echo "::error::$latest has come out since $TAG was drafted: delete the draft and start a new run"
+            exit 1
+          fi
+          mkdir release
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir release
+          gh api -H "Accept: application/vnd.github.raw+json" "repos/$GITHUB_REPOSITORY/contents/addons/root-floor.v3.json?ref=main" > floor.json
+      - name: Sign the freshness
+        env:
+          MARKETPLACE_TIMESTAMP_KEY: ${{ secrets.MARKETPLACE_TIMESTAMP_KEY }}
+          ROOT: ${{ needs.publish.outputs.root }}
+        run: |
+          "$RUNNER_TEMP/catalog" timestamp -root release/index.v3.json -approved "$ROOT" -floor floor.json -out fresh > freshness.json
+          cp fresh/* release/
+          "$RUNNER_TEMP/catalog" verify release
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "$TAG" fresh/* --repo "$GITHUB_REPOSITORY" --clobber
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest
+          mkdir published
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir published
+          "$RUNNER_TEMP/catalog" verify published
+      - name: Ask for the floor of the root
+        run: |
+          line="$(jq -c '{seq: .root_seq, sha256: .root_sha256}' freshness.json)"
+          if [ "$line" = "$(jq -c '{seq, sha256}' floor.json)" ]; then exit 0; fi
+          {
+            echo "### Raise the floor of the root"
+            echo "Make this the only line of addons/root-floor.v3.json, by a pull request into main:"
+            printf '\n    %s\n' "$line"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::warning::addons/root-floor.v3.json is behind the root that is published: the line for it is in the summary of the run"
+
+  # Both catalogs as a release would have them: v3 anew, signed with throwaway keys, next to the
+  # index.json of the last release. Nothing of it leaves the runner.
+  dry-run:
+    needs: [plan-v3, image-v3]
+    if: >-
+      ${{ !cancelled() && inputs.dry_run && needs.plan-v3.outputs.due == 'true'
+      && (needs.image-v3.result == 'success' || needs.image-v3.result == 'skipped') }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: addons/go.mod
+          cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-plan-v3
+          path: v3
+      - if: needs.plan-v3.outputs.build != '[]'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: v3/digests
+          pattern: v3-digest-*
+          merge-multiple: true
+      - name: Read the catalog of protocol 2
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir previous dist
+          gh release download --repo "$GITHUB_REPOSITORY" --dir previous --pattern index.json --pattern index.json.sig2
+          cp previous/index.json previous/index.json.sig2 dist/
+      - name: Build, sign and verify both catalogs
+        run: |
+          catalog="$RUNNER_TEMP/catalog" keys="$RUNNER_TEMP/keys"
+          go -C addons build -o "$catalog" ./cmd/catalog
+          bash .github/scripts/dry-run-tree.sh "$catalog" "$keys"
+          args=()
+          for f in v3/digests/*; do
+            if [ -f "$f" ]; then args+=(-digest "$(basename "$f")=$(cat "$f")"); fi
+          done
+          MARKETPLACE_CATALOG_KEY="$(cat "$keys/catalog.pem")" MARKETPLACE_PUBLISHER_KEY="$(cat "$keys/publisher.pem")" \
+            "$catalog" build -dir addons -key "$(cat "$keys/catalog.pub")" -plan v3/plan.json -previous previous -commit "$GITHUB_SHA" -out dist "${args[@]}" > root.json
+          MARKETPLACE_TIMESTAMP_KEY="$(cat "$keys/timestamp.pem")" \
+            "$catalog" timestamp -key "$(cat "$keys/catalog.pub")" -root dist/index.v3.json -approved "$(jq -r '"\(.seq):\(.sha256)"' root.json)" -out dist
+          "$catalog" verify -key "$(cat "$keys/catalog.pub")" dist
+          go run ./cmd/index verify dist/index.json
+          ls -l dist

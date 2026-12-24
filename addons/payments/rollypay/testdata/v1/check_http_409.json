@@ -1,0 +1,36 @@
+{
+  "name": "check_http_409",
+  "op": "check",
+  "settings": {},
+  "secrets": {
+    "api_key": "rpk_live_abc123def456",
+    "signing_secret": "whsec_signing_secret_value"
+  },
+  "body": {},
+  "provider": [
+    {
+      "method": "GET",
+      "url": "https://rollypay.io/api/v1/terminals",
+      "headers": {
+        "X-Api-Key": "rpk_live_abc123def456"
+      },
+      "answer": {
+        "status": 409,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": "{\"error\":\"in words\"}"
+      }
+    }
+  ],
+  "ignore": [
+    "X-Nonce"
+  ],
+  "v1": {
+    "status": 422,
+    "body": {
+      "code": "rollypay_http_409",
+      "message": "RollyPay refused the request (HTTP 409)"
+    }
+  }
+}

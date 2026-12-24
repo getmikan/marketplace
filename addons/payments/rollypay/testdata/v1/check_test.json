@@ -1,0 +1,36 @@
+{
+  "name": "check_test",
+  "op": "check",
+  "settings": {
+    "test": true
+  },
+  "secrets": {
+    "api_key": "rpk_live_abc123def456",
+    "signing_secret": "whsec_signing_secret_value"
+  },
+  "body": {},
+  "provider": [
+    {
+      "method": "GET",
+      "url": "https://rollypay.io/api/v1/terminals",
+      "headers": {
+        "X-Api-Key": "rpk_live_abc123def456",
+        "X-Test-Mode": "true"
+      },
+      "answer": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": "[{\"id\":\"d290f1ee-6c54-4b01-90e6-d701748f0851\"}]"
+      }
+    }
+  ],
+  "ignore": [
+    "X-Nonce"
+  ],
+  "v1": {
+    "status": 200,
+    "body": {}
+  }
+}

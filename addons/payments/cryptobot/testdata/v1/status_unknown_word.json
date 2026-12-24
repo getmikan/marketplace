@@ -1,0 +1,37 @@
+{
+  "name": "status_unknown_word",
+  "op": "status",
+  "settings": {},
+  "secrets": {
+    "token": "12345:AAcryptoTOKENvalue"
+  },
+  "body": {
+    "external_id": "7"
+  },
+  "provider": [
+    {
+      "method": "POST",
+      "url": "https://pay.crypt.bot/api/getInvoices",
+      "headers": {
+        "Content-Type": "application/json",
+        "Crypto-Pay-Api-Token": "12345:AAcryptoTOKENvalue"
+      },
+      "body": "{\"invoice_ids\":\"7\"}",
+      "answer": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": "{\"ok\":true,\"result\":{\"items\":[{\"invoice_id\":7,\"hash\":\"IV7\",\"currency_type\":\"fiat\",\"status\":\"new_word\",\"fiat\":\"RUB\",\"amount\":\"199.00\",\"payload\":\"mikan-4217\",\"bot_invoice_url\":\"https://t.me/CryptoBot?start=IV7\"}]}}"
+      }
+    }
+  ],
+  "v1": {
+    "status": 200,
+    "body": {
+      "status": "pending",
+      "amount": 19900,
+      "currency": "RUB"
+    }
+  }
+}

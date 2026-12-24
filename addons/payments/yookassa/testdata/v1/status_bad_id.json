@@ -1,0 +1,21 @@
+{
+  "name": "status_bad_id",
+  "op": "status",
+  "settings": {
+    "shop_id": "123456"
+  },
+  "secrets": {
+    "secret_key": "live_ykSECRETvalue000"
+  },
+  "body": {
+    "external_id": "../me"
+  },
+  "provider": [],
+  "v1": {
+    "status": 400,
+    "body": {
+      "code": "bad_request",
+      "message": "external_id is not a YooKassa payment id"
+    }
+  }
+}

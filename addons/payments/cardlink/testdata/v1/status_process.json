@@ -1,0 +1,38 @@
+{
+  "name": "status_process",
+  "op": "status",
+  "settings": {
+    "shop_id": "LXZv3R7Q8B"
+  },
+  "secrets": {
+    "api_token": "72|golden-cardlink-token-for-tests"
+  },
+  "body": {
+    "external_id": "GkLWvKx3"
+  },
+  "provider": [
+    {
+      "method": "GET",
+      "url": "https://cardlink.link/api/v1/bill/status?id=GkLWvKx3",
+      "headers": {
+        "Accept": "application/json",
+        "Authorization": "Bearer 72|golden-cardlink-token-for-tests"
+      },
+      "answer": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": "{\"id\":\"GkLWvKx3\",\"order_id\":\"mikan-4217\",\"status\":\"PROCESS\",\"active\":true,\"type\":\"NORMAL\",\"amount\":199,\"currency_in\":\"RUB\",\"created_at\":\"2026-12-24 10:00:00\",\"success\":true}"
+      }
+    }
+  ],
+  "v1": {
+    "status": 200,
+    "body": {
+      "status": "pending",
+      "amount": 19900,
+      "currency": "RUB"
+    }
+  }
+}

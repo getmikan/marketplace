@@ -41,6 +41,54 @@ jobs:
       - id: list
         run: echo "adapters=$(go run ./cmd/index list)" >> "$GITHUB_OUTPUT"
 
+  # The module of addon protocol v3. It is built from its own directory alone, as its images
+  # are: nothing in it may lean on the root module.
+  addons:
+    runs-on: ubuntu-24.04
+    outputs:
+      payments: ${{ steps.payments.outputs.adapters }}
+    defaults:
+      run:
+        working-directory: addons
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: addons/go.mod
+          cache-dependency-path: addons/go.sum
+      - name: gofmt
+        run: |
+          unformatted="$(gofmt -l .)"
+          if [ -n "$unformatted" ]; then echo "not gofmt-ed:"; echo "$unformatted"; exit 1; fi
+      - name: go.mod is tidy
+        run: go mod tidy -diff
+      - run: go vet ./...
+      - run: go test -race -count=1 ./...
+      # The commit the bot is built from is plan-v3's to ask GitHub about.
+      - name: the official addons are what the contract lets them be
+        run: go run ./cmd/catalog check -offline
+      # The rules in spec/ are those of mikan's signed asset, not edited here. Until mikan has a
+      # tag of the contract, SOURCE names a commit, and there is no asset to compare with.
+      - name: spec/ is the asset of its tag
+        run: |
+          if grep -q '^tag ' spec/SOURCE; then
+            go run ./cmd/specasset -check
+          else
+            echo "::notice::addons/spec comes from a commit of mikan: no signed asset to check it with"
+          fi
+      - name: builds without the root of the repository
+        run: |
+          cp -R . "$RUNNER_TEMP/addons"
+          cd "$RUNNER_TEMP/addons"
+          go build ./...
+      # The payment adapters by their directories, for the job addons-image: [] without any.
+      - id: payments
+        run: |
+          adapters="$(find payments -mindepth 2 -maxdepth 2 -name mikan.addon.json | cut -d/ -f2 | sort | jq -Rnc '[inputs]')"
+          echo "adapters=$adapters" >> "$GITHUB_OUTPUT"
+
   # The plan release.yml makes once the pull request is merged, from the last signed catalog:
   # a changed image input at its old version, a new base image from dependabot among them,
   # fails here rather than the release on main.
@@ -64,6 +112,35 @@ jobs:
           mkdir "$previous"
           gh release download "$base" --repo "$GITHUB_REPOSITORY" --pattern index.json --pattern index.json.sig2 --dir "$previous"
           go run ./cmd/index plan -previous "$previous/index.json" -base "$base" -out "$RUNNER_TEMP/plan.json"
+
+  # The same for the catalog of protocol v3, once it is published, and before that the check of its
+  # addons alone: what they ask for anew is in the summary of the run. A job apart: it fails as well
+  # while the floor of a new root is not in Git, which is no fault of a change to protocol 2.
+  plan-v3:
+    if: github.event_name == 'pull_request' && github.base_ref == 'main'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: addons/go.mod
+          cache-dependency-path: addons/go.sum
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          base="$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)"
+          previous="$RUNNER_TEMP/previous-v3"
+          mkdir "$previous"
+          gh release download "$base" --repo "$GITHUB_REPOSITORY" --dir "$previous" --pattern 'index.*' --pattern 'addon.*' --pattern 'publisher.*' --pattern 'manifest.*'
+          go -C addons run ./cmd/catalog check -previous "$previous" >> "$GITHUB_STEP_SUMMARY"
+          if [ ! -f "$previous/index.v3.json" ]; then
+            echo "::notice::the catalog of protocol v3 is not published yet: nothing to plan from"
+            exit 0
+          fi
+          go -C addons run ./cmd/catalog plan -previous "$previous" -base "$base" -out "$RUNNER_TEMP/plan-v3.json"
 
   image:
     needs: go
@@ -115,3 +192,47 @@ jobs:
           push: false
           cache-from: type=gha,scope=${{ matrix.adapter.id }}
           cache-to: type=gha,mode=max,scope=${{ matrix.adapter.id }}
+
+  # The images of the payment adapters of protocol v3, all by one Dockerfile and from addons/ alone.
+  # A matrix of nothing fails a run, hence the condition.
+  addons-image:
+    needs: addons
+    if: needs.addons.outputs.payments != '[]'
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        adapter: ${{ fromJSON(needs.addons.outputs.payments) }}
+    env:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      # The mirror, the account and the digests are as in the job image; a new digest goes into both.
+      - if: env.DOCKERHUB_USERNAME != ''
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: ${{ env.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+        with:
+          image: mirror.gcr.io/tonistiigi/binfmt:qemu-v10.2.3@sha256:400a4873b838d1b89194d982c45e5fb3cda4593fbfd7e08a02e76b03b21166f0
+          cache-image: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          driver-opts: image=mirror.gcr.io/moby/buildkit:v0.35.2@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c
+          buildkitd-config-inline: |
+            [registry."docker.io"]
+              mirrors = ["mirror.gcr.io"]
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        env:
+          DOCKER_BUILD_RECORD_UPLOAD: false
+        with:
+          context: addons
+          file: addons/payments/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          build-args: ADAPTER=${{ matrix.adapter }}
+          push: false
+          cache-from: type=gha,scope=addons-${{ matrix.adapter }}
+          cache-to: type=gha,mode=max,scope=addons-${{ matrix.adapter }}

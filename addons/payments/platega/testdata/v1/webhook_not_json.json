@@ -1,0 +1,33 @@
+{
+  "name": "webhook_not_json",
+  "op": "webhook",
+  "settings": {
+    "merchant_id": "1a021d91-9b26-4762-b303-5d4aac74e921"
+  },
+  "secrets": {
+    "secret": "platega-secret-value"
+  },
+  "body": {
+    "body": "bm90IGpzb24=",
+    "headers": {
+      "Content-Type": [
+        "application/json"
+      ],
+      "X-Merchantid": [
+        "1a021d91-9b26-4762-b303-5d4aac74e921"
+      ],
+      "X-Secret": [
+        "platega-secret-value"
+      ]
+    },
+    "remote_ip": "203.0.113.5"
+  },
+  "provider": [],
+  "v1": {
+    "status": 400,
+    "body": {
+      "code": "bad_request",
+      "message": "not a Platega callback"
+    }
+  }
+}
