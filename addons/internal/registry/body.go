@@ -19,13 +19,14 @@ const (
 	itemsMax = 50
 	lineMax  = 300
 	wordsMax = 24_000
+	logMax   = 2000 // of a line of the log
 )
 
 // Line is a text of somebody's in one line of a log: without line breaks and characters that do not
 // show, and with nothing the runner of a workflow would take for a command.
 func Line(s string) string {
 	s = strings.Join(strings.FieldsFunc(s, func(r rune) bool { return !unicode.IsGraphic(r) || unicode.IsSpace(r) }), " ")
-	return strings.ReplaceAll(s, "##[", "# #[")
+	return strings.ReplaceAll(clip(s, logMax), "##[", "# #[")
 }
 
 // Code is a text of somebody's as Markdown code: a link, a picture or a name in it stays text.
