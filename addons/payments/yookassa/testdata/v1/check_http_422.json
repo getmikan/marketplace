@@ -1,0 +1,36 @@
+{
+  "name": "check_http_422",
+  "settings": {
+    "shop_id": "123456"
+  },
+  "secrets": {
+    "secret_key": "live_ykSECRETvalue000"
+  },
+  "op": "check",
+  "body": {},
+  "provider": [
+    {
+      "method": "GET",
+      "url": "https://api.yookassa.ru/v3/me",
+      "headers": {
+        "Authorization": "Basic MTIzNDU2OmxpdmVfeWtTRUNSRVR2YWx1ZTAwMA==",
+        "Content-Type": "application/json"
+      },
+      "body": "",
+      "answer": {
+        "status": 422,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": "{}"
+      }
+    }
+  ],
+  "v1": {
+    "status": 422,
+    "body": {
+      "code": "yookassa_error",
+      "message": "YooKassa refused the request (HTTP 422, error)"
+    }
+  }
+}
