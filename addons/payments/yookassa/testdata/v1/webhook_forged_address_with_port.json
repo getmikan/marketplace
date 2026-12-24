@@ -1,0 +1,27 @@
+{
+  "name": "webhook_forged_address_with_port",
+  "op": "webhook",
+  "settings": {
+    "shop_id": "123456"
+  },
+  "secrets": {
+    "secret_key": "live_ykSECRETvalue000"
+  },
+  "body": {
+    "body": "eyJ0eXBlIjoibm90aWZpY2F0aW9uIiwiZXZlbnQiOiJwYXltZW50LnN1Y2NlZWRlZCIsIm9iamVjdCI6eyJpZCI6IjJmMWMwMDAwLTAwMGYtNTAwMC04MDAwLTAwMDAwMDAwMDAwMSIsInN0YXR1cyI6InN1Y2NlZWRlZCJ9fQ==",
+    "headers": {
+      "Content-Type": [
+        "application/json"
+      ]
+    },
+    "remote_ip": "185.71.76.10:443"
+  },
+  "provider": [],
+  "v1": {
+    "status": 400,
+    "body": {
+      "code": "bad_request",
+      "message": "the notification does not come from YooKassa's addresses"
+    }
+  }
+}

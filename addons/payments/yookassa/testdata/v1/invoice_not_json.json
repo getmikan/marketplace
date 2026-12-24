@@ -1,0 +1,45 @@
+{
+  "name": "invoice_not_json",
+  "op": "invoice",
+  "settings": {
+    "shop_id": "123456"
+  },
+  "secrets": {
+    "secret_key": "live_ykSECRETvalue000"
+  },
+  "body": {
+    "amount": 19900,
+    "currency": "RUB",
+    "description": "VPN · Месяц",
+    "idempotency_key": "mikan-4217",
+    "payment_id": 4217,
+    "return_url": "https://panel.example.com/tg",
+    "webhook_url": "https://panel.example.com/s9Hj/pay/addon/yookassa/tok"
+  },
+  "provider": [
+    {
+      "method": "POST",
+      "url": "https://api.yookassa.ru/v3/payments",
+      "headers": {
+        "Authorization": "Basic MTIzNDU2OmxpdmVfeWtTRUNSRVR2YWx1ZTAwMA==",
+        "Content-Type": "application/json",
+        "Idempotence-Key": "mikan-4217"
+      },
+      "body": "{\"amount\":{\"value\":\"199.00\",\"currency\":\"RUB\"},\"capture\":true,\"confirmation\":{\"return_url\":\"https://panel.example.com/tg\",\"type\":\"redirect\"},\"description\":\"VPN · Месяц\",\"metadata\":{\"mikan_payment_id\":\"4217\"}}",
+      "answer": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "text/html"
+        },
+        "body": "<html>It works</html>"
+      }
+    }
+  ],
+  "v1": {
+    "status": 502,
+    "body": {
+      "code": "provider_unavailable",
+      "message": "YooKassa answered with something that is not JSON"
+    }
+  }
+}

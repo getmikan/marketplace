@@ -1,0 +1,33 @@
+{
+  "name": "status_unreachable",
+  "op": "status",
+  "settings": {
+    "shop_id": "123456"
+  },
+  "secrets": {
+    "secret_key": "live_ykSECRETvalue000"
+  },
+  "body": {
+    "external_id": "2f1c0000-000f-5000-8000-000000000001"
+  },
+  "provider": [
+    {
+      "method": "GET",
+      "url": "https://api.yookassa.ru/v3/payments/2f1c0000-000f-5000-8000-000000000001",
+      "headers": {
+        "Authorization": "Basic MTIzNDU2OmxpdmVfeWtTRUNSRVR2YWx1ZTAwMA==",
+        "Content-Type": "application/json"
+      },
+      "answer": {
+        "status": 0
+      }
+    }
+  ],
+  "v1": {
+    "status": 502,
+    "body": {
+      "code": "provider_unavailable",
+      "message": "the provider could not be reached"
+    }
+  }
+}

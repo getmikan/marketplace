@@ -1,0 +1,35 @@
+{
+  "name": "check_not_json",
+  "op": "check",
+  "settings": {
+    "shop_id": "123456"
+  },
+  "secrets": {
+    "secret_key": "live_ykSECRETvalue000"
+  },
+  "body": {},
+  "provider": [
+    {
+      "method": "GET",
+      "url": "https://api.yookassa.ru/v3/me",
+      "headers": {
+        "Authorization": "Basic MTIzNDU2OmxpdmVfeWtTRUNSRVR2YWx1ZTAwMA==",
+        "Content-Type": "application/json"
+      },
+      "answer": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "text/html"
+        },
+        "body": "<html>It works</html>"
+      }
+    }
+  ],
+  "v1": {
+    "status": 502,
+    "body": {
+      "code": "provider_unavailable",
+      "message": "YooKassa answered with something that is not JSON"
+    }
+  }
+}

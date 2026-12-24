@@ -1,0 +1,3047 @@
+{
+  "combos": {
+    "K1": {
+      "then": {
+        "danger": "crit"
+      },
+      "when": {
+        "permission": {
+          "fields_any": [
+            "pii",
+            "credential"
+          ],
+          "objects_any": [
+            "contacts",
+            "segment",
+            "all"
+          ]
+        }
+      }
+    },
+    "K2": {
+      "self_writable": {
+        "org:write": [
+          "group"
+        ],
+        "users:annotate": [
+          "x.<ns>.*"
+        ],
+        "users:grant": [
+          "tariff",
+          "state",
+          "group"
+        ],
+        "users:moderate": [
+          "state"
+        ],
+        "users:write": [
+          "tags",
+          "folder"
+        ]
+      },
+      "then": {
+        "treat_objects_as": "all"
+      },
+      "when": {
+        "permission": {
+          "objects": "segment",
+          "predicate_uses_self_writable": true
+        }
+      }
+    },
+    "K3": {
+      "then": {
+        "danger": "crit"
+      },
+      "when": {
+        "secret": {
+          "delivery_any": [
+            "value",
+            "hmac"
+          ]
+        }
+      }
+    },
+    "K4": {
+      "then": {
+        "danger_min": "sens"
+      },
+      "when": {
+        "settings_field": {
+          "extensions_any": [
+            "x-mikan-egress",
+            "x-mikan-links"
+          ]
+        }
+      }
+    },
+    "K5": {
+      "then": {
+        "danger": "crit"
+      },
+      "when": {
+        "all_of": [
+          {
+            "permission": {
+              "scope": "bot:holder"
+            }
+          },
+          {
+            "permission": {
+              "fields_any": [
+                "pii"
+              ],
+              "scope": "users:read"
+            }
+          }
+        ]
+      }
+    },
+    "K6": {
+      "then": {
+        "danger_min": "sens"
+      },
+      "when": {
+        "secret": {
+          "delivery_any": [
+            "ref"
+          ],
+          "with_hosts": true
+        }
+      }
+    },
+    "K7": {
+      "then": {
+        "danger": "crit"
+      },
+      "when": {
+        "all_of": [
+          {
+            "permission": {
+              "scope": "bot:chats"
+            }
+          },
+          {
+            "granted_chat": {
+              "public": true
+            }
+          },
+          {
+            "permission": {
+              "fields_any": [
+                "pii"
+              ]
+            }
+          }
+        ]
+      }
+    }
+  },
+  "format": 1,
+  "scopes": {
+    "accounts:act": {
+      "consent": {
+        "en": "On the subscriber's request change the menu and current subscription, campaign tag, reissue their link and unbind their device within their limits",
+        "ru": "По просьбе подписчика менять меню и текущую подписку, метку кампании, перевыпускать его ссылку и отвязывать его устройство в его лимитах"
+      },
+      "danger": {
+        "base": "sens"
+      },
+      "fields": {
+        "base": "public"
+      },
+      "objects": {
+        "allowed": [
+          "subject"
+        ],
+        "default": "subject"
+      },
+      "phase": "1",
+      "resource": "account",
+      "review": {
+        "registry": "auto"
+      },
+      "since": "3.0",
+      "tiers": [
+        "core",
+        "official",
+        "verified",
+        "community",
+        "local"
+      ],
+      "title": {
+        "en": "Interacting account: actions",
+        "ru": "Аккаунт собеседника: действия"
+      },
+      "v2": [
+        "users:write"
+      ]
+    },
+    "accounts:identity": {
+      "consent": {
+        "en": "Link subscribers' external identities to their accounts by a panel code: up to {identities_per_day} a day",
+        "ru": "Привязывать к аккаунтам подписчиков их личности во внешних сервисах по коду панели: до {identities_per_day} в сутки"
+      },
+      "danger": {
+        "base": "sens"
+      },
+      "fields": {
+        "base": "public"
+      },
+      "limits": {
+        "identities_per_day": {
+          "default": 100,
+          "max": 10000
+        }
+      },
+      "objects": {
+        "allowed": [
+          "subject"
+        ],
+        "default": "subject"
+      },
+      "phase": "3.1",
+      "resource": "account",
+      "review": {
+        "registry": "auto"
+      },
+      "since": "3.1",
+      "tiers": [
+        "core",
+        "official",
+        "verified",
+        "community",
+        "local"
+      ],
+      "title": {
+        "en": "External identities",
+        "ru": "Внешние личности"
+      },
+      "v2": []
+    },
+    "accounts:link": {
+      "consent": {
+        "en": "Request subscription transfer and unlink; the owner confirms each request with a panel button{transfers_per_day:, up to {transfers_per_day} requests a day}",
+        "ru": "Просить перенос и отвязку подписки; владелец подтверждает каждую просьбу кнопкой панели{transfers_per_day:, до {transfers_per_day} просьб в сутки}"
+      },
+      "danger": {
+        "base": "crit",
+        "tiers": {
+          "core": "sens",
+          "official": "sens"
+        }
+      },
+      "fields": {
+        "base": "public"
+      },
+      "limits": {
+        "transfers_per_day": {
+          "default": 0,
+          "max": 100,
+          "tiers": [
+            "verified",
+            "community",
+            "local"
+          ]
+        }
+      },
+      "objects": {
+        "allowed": [
+          "subject"
+        ],
+        "default": "subject"
+      },
+      "phase": "1",
+      "resource": "account",
+      "review": {
+        "registry": "manual"
+      },
+      "since": "3.0",
+      "tiers": [
+        "core",
+        "official",
+        "verified",
+        "community",
+        "local"
+      ],
+      "title": {
+        "en": "Subscription transfer and unlink",
+        "ru": "Перенос и отвязка подписки"
+      },
+      "v2": [
+        "users:write"
+      ]
+    },
+    "accounts:read": {
+      "consent": {
+        "en": "See what the subscriber sees: their subscriptions, balance, offers, promo codes and channel membership",
+        "ru": "Видеть то, что подписчик видит сам: его подписки, баланс, офферы, промокоды и членство в канале"
+      },
+      "danger": {
+        "base": "low"
+      },
+      "fields": {
+        "base": "public"
+      },
+      "objects": {
+        "allowed": [
+          "subject"
+        ],
+        "default": "subject"
+      },
+      "phase": "1",
+      "resource": "account",
+      "review": {
+        "registry": "auto"
+      },
+      "since": "3.0",
+      "tiers": [
+        "core",
+        "official",
+        "verified",
+        "community",
+        "local"
+      ],
+      "title": {
+        "en": "Interacting account: read",
+        "ru": "Аккаунт собеседника: чтение"
+      },
+      "v2": [
+        "bot",
+        "users:read"
+      ]
+    },
+    "alerts:send": {
+      "consent": {
+        "en": "Send you notifications in the panel and to your alert channels, signed with the add-on's name: up to {alerts_per_day} a day",
+        "ru": "Присылать вам уведомления в панели и в ваши каналы алертов с подписью аддона: до {alerts_per_day} в сутки"
+      },
+      "danger": {
+        "base": "low"
+      },
+      "fields": {
+        "base": "public"
+      },
+      "limits": {
+        "alerts_per_day": {
+          "default": 100,
+          "max": 10000
+        }
+      },
+      "objects": {
+        "allowed": [],
+        "default": null
+      },
+      "phase": "1",
+      "resource": "alert",
+      "review": {
+        "registry": "auto"
+      },
+      "since": "3.0",
+      "tiers": [
+        "core",
+        "official",
+        "verified",
+        "community",
+        "local"
+      ],
+      "title": {
+        "en": "Admin alerts",
+        "ru": "Алерты админу"
+      },
+      "v2": [
+        "bot"
+      ]
+    },
+    "balance:credit": {
+      "consent": {
+        "en": "Credit money to the balance of {objects}: up to {credit_minor_per_day} a day",
+        "ru": "Начислять деньги на баланс {objects}: до {credit_minor_per_day} в сутки"
+      },
+      "danger": {
+        "base": "crit"
+      },
+      "fields": {
+        "base": "public"
+      },
+      "limits": {
+        "credit_minor_per_day": {
+          "default": 0,
+          "max": 10000000
+        }
+      },
+      "objects": {
+        "allowed": [
+          "subject",
+          "contacts",
+          "segment",
+          "event"
+        ],
+        "default": "subject"
+      },
+      "phase": "1",
+      "resource": "account",
+      "review": {
+        "registry": "manual"
+      },
+      "since": "3.0",
+      "tiers": [
+        "core",
+        "official",
+        "verified",
+        "community",
+        "local"
+      ],
+      "title": {
+        "en": "Balance credit",
+        "ru": "Начисление на баланс"
+      },
+      "v2": []
+    },
+    "balance:read": {
+      "consent": {
+        "en": "See balances of {objects} for accounting{pii:, with Telegram ID}",
+        "ru": "Видеть балансы {objects} для учёта{pii:, с Telegram ID}"
+      },
+      "danger": {
+        "base": "sens",
+        "combos": [
+          "K1"
+        ]
+      },
+      "fields": {
+        "base": "public",
+        "optional": [
+          "pii"
+        ]
+      },
+      "objects": {
+        "allowed": [
+          "own",
+          "segment",
+          "all"
+        ],
+        "default": "own"
+      },
+      "phase": "1",
+      "resource": "account",
+      "review": {
+        "manual_if": {
+          "fields": [
+            "pii"
+          ],
+          "objects": [
+            "all"
+          ]
+        },
+        "registry": "auto"
+      },
+      "since": "3.0",
+      "tiers": [
+        "core",
+        "official",
+        "verified",
+        "community",
+        "local"
+      ],
+      "title": {
+        "en": "Balances",
+        "ru": "Балансы"
+      },
+      "v2": []
+    },
+    "billing.payments:read": {
+      "consent": {
+        "en": "See payments of {objects}: amount, method, offer and subscription{pii:, payer's Telegram ID}",
+        "ru": "Видеть платежи {objects}: сумму, способ, оффер и подписку{pii:, Telegram ID плательщика}"
+      },
+      "danger": {
+        "base": "sens",
+        "combos": [
+          "K1"
+        ]
+      },
+      "fields": {
+        "base": "public",
+        "optional": [
+          "pii"
+        ]
+      },
+      "objects": {
+        "allowed": [
+          "contacts",
+          "own",
+          "segment",
+          "all"
+        ],
+        "default": "own"
+      },
+      "phase": "1",
+      "resource": "payment",
+      "review": {
+        "manual_if": {
+          "fields": [
+            "pii"
+          ],
+          "objects": [
+            "all"
+          ]
+        },
+        "registry": "auto"
+      },
+      "since": "3.0",
+      "tiers": [
+        "core",
+        "official",
+        "verified",
+        "community",
+        "local"
+      ],
+      "title": {
+        "en": "Payments",
+        "ru": "Платежи"
+      },
+      "v2": []
+    },
+    "billing.topups:read": {
+      "consent": {
+        "en": "See balance top-ups of {objects} for accounting{pii:, with Telegram ID}",
+        "ru": "Видеть пополнения баланса {objects} для учёта{pii:, с Telegram ID}"
+      },
+      "danger": {
+        "base": "sens",
+        "combos": [
+          "K1"
+        ]
+      },
+      "fields": {
+        "base": "public",
+        "optional": [
+          "pii"
+        ]
+      },
+      "objects": {
+        "allowed": [
+          "own",
+          "segment",
+          "all"
+        ],
+        "default": "own"
+      },
+      "phase": "1",
+      "resource": "topup",
+      "review": {
+        "manual_if": {
+          "fields": [
+            "pii"
+          ],
+          "objects": [
+            "all"
+          ]
+        },
+        "registry": "auto"
+      },
+      "since": "3.0",
+      "tiers": [
+        "core",
+        "official",
+        "verified",
+        "community",
+        "local"
+      ],
+      "title": {
+        "en": "Top-ups",
+        "ru": "Пополнения"
+      },
+      "v2": []
+    },
+    "billing:checkout": {
+      "consent": {
+        "en": "Give visitors without Telegram a link to the panel's order page and see events of own orders",
+        "ru": "Давать посетителям без Telegram ссылку на страницу заказа панели и видеть события своих заказов"
+      },
+      "danger": {
+        "base": "sens"
+      },
+      "fields": {
+        "base": "public"
+      },
+      "objects": {
+        "allowed": [
+          "own"
+        ],
+        "default": "own"
+      },
+      "phase": "2",
+      "resource": "order",
+      "review": {
+        "registry": "auto"
+      },
+      "since": "3.0",
+      "tiers": [
+        "core",
+        "official",
+        "verified",
+        "community",
+        "local"
+      ],
+      "title": {
+        "en": "Web checkout on the panel site",
+        "ru": "Заказ на сайте панели"
+      },
+      "v2": []
+    },
+    "billing:invoice": {
+      "consent": {
+        "en": "Issue invoices, trials, free plans and top-ups to the interacting subscriber via the panel checkout; balance payments are confirmed by the subscriber with a panel button",
+        "ru": "Выставлять собеседнику счёт, пробник, бесплатный тариф и пополнение через кассу панели; оплату с баланса подписчик подтверждает кнопкой панели"
+      },
+      "danger": {
+        "base": "sens"
+      },
+      "fields": {
+        "base": "public"
+      },
+      "objects": {
+        "allowed": [
+          "subject"
+        ],
+        "default": "subject"
+      },
+      "phase": "1",
+      "resource": "account",
+      "review": {
+        "registry": "auto"
+      },
+      "since": "3.0",
+      "tiers": [
+        "core",
+        "official",
+        "verified",
+        "community",
+        "local"
+      ],
+      "title": {
+        "en": "Invoices via the panel checkout",
+        "ru": "Счета через кассу панели"
+      },
+      "v2": [
+        "billing:invoice"
+      ]
+    },
+    "bot:broadcast": {
+      "consent": {
+        "en": "Run panel broadcasts to {objects}; the add-on never sees recipients: up to {recipients_per_day} recipients a day",
+        "ru": "Запускать рассылку панелью {objects}; получателей аддон не видит: до {recipients_per_day} получателей в сутки"
+      },
+      "danger": {
+        "base": "crit"
+      },
+      "fields": {
+        "base": "public"
+      },
+      "limits": {
+        "recipients_per_day": {
+          "default": 0,
+          "max": 100000
+        }
+      },
+      "objects": {
+        "allowed": [
+          "segment",
+          "all"
+        ],
+        "default": "segment"
+      },
+      "phase": "2",
+      "resource": "user",
+      "review": {
+        "registry": "manual"
+      },
+      "since": "3.0",
+      "tiers": [
+        "core",
+        "official",
+        "verified",
+        "community",
+        "local"
+      ],
+      "title": {
+        "en": "Panel broadcast",
+        "ru": "Рассылка панелью"
+      },
+      "v2": []
+    },
+    "bot:chats": {
+      "consent": {
+        "en": "Post to chats and channels you grant to the add-on on its page: up to {messages_per_day} messages a day",
+        "ru": "Публиковать в чаты и каналы, которые вы выдадите аддону на его странице: до {messages_per_day} сообщений в сутки"
+      },
+      "danger": {
+        "base": "sens",
+        "combos": [
+          "K7"
+        ]
+      },
+      "fields": {
+        "base": "public"
+      },
+      "limits": {
+        "messages_per_day": {
+          "default": 1000,
+          "max": 100000
+        }
+      },
+      "objects": {
+        "allowed": [
+          "granted"
+        ],
+        "default": "granted"
+      },
+      "phase": "1",
+      "requires_in_phase_1": [
+        "bot:holder"
+      ],
+      "resource": "chat",
+      "review": {
+        "registry": "auto"
+      },
+      "since": "3.0",
+      "tiers": [
+        "core",
+        "official",
+        "verified",
+        "community",
+        "local"
+      ],
+      "title": {
+        "en": "Posting to granted chats",
+        "ru": "Публикация в выданные чаты"
+      },
+      "v2": []
+    },
+    "bot:holder": {
+      "consent": {
+        "en": "Run the service bot: receive private messages and button presses except those the panel handles, and message people who wrote to the bot; up to {messages_per_day} self-initiated messages a day",
+        "ru": "Вести бота сервиса: получать личные сообщения и нажатия, кроме перехваченных панелью, и писать тем, кто писал боту; сообщений по своей инициативе до {messages_per_day} в сутки"
+      },
+      "danger": {
+        "base": "crit",
+        "combos": [
+          "K5"
+        ]
+      },
+      "exclusive": true,
+      "fields": {
+        "base": "pii"
+      },
+      "limits": {
+        "messages_per_day": {
+          "default": 1000,
+          "max": 100000
+        }
+      },
+      "objects": {
+        "allowed": [
+          "bot_contacts"
+        ],
+        "default": "bot_contacts"
+      },
+      "phase": "1",
+      "resource": "account",
+      "review": {
+        "registry": "manual"
+      },
+      "since": "3.0",
+      "tiers": [
+        "core",
+        "official",
+        "verified",
+        "community",
+        "local"
+      ],
+      "title": {
+        "en": "Bot holder",
+        "ru": "Держатель бота"
+      },
+      "v2": [
+        "bot"
+      ]
+    },
+    "bot:notices": {
+      "consent": {
+        "en": "See payments and expiry of subscribers who wrote to the bot: amount, tariff, Telegram ID",
+        "ru": "Видеть оплаты и сроки подписчиков, которые писали боту: сумма, тариф, Telegram ID"
+      },
+      "danger": {
+        "base": "sens"
+      },
+      "fields": {
+        "base": "pii"
+      },
+      "objects": {
+        "allowed": [
+          "bot_contacts"
+        ],
+        "default": "bot_contacts"
+      },
+      "phase": "1",
+      "requires": [
+        "bot:holder"
+      ],
+      "resource": "account",
+      "review": {
+        "registry": "manual"
+      },
+      "since": "3.0",
+      "tiers": [
+        "core",
+        "official",
+        "verified",
+        "community",
+        "local"
+      ],
+      "title": {
+        "en": "Bot notices",
+        "ru": "Уведомления бота"
+      },
+      "v2": [
+        "bot"
+      ]
+    },
+    "bot:send": {
+      "consent": {
+        "en": "Message {objects} from the service bot: up to {messages_per_day} messages a day",
+        "ru": "Писать от бота сервиса {objects}: до {messages_per_day} сообщений в сутки"
+      },
+      "danger": {
+        "base": "sens"
+      },
+      "fields": {
+        "base": "public"
+      },
+      "limits": {
+        "messages_per_day": {
+          "default": 1000,
+          "max": 100000
+        }
+      },
+      "objects": {
+        "allowed": [
+          "subject",
+          "contacts"
+        ],
+        "default": "subject"
+      },
+      "phase": "2",
+      "resource": "account",
+      "review": {
+        "registry": "auto"
+      },
+      "since": "3.0",
+      "tiers": [
+        "core",
+        "official",
+        "verified",
+        "community",
+        "local"
+      ],
+      "title": {
+        "en": "Bot messages",
+        "ru": "Сообщения от бота"
+      },
+      "v2": []
+    },
+    "campaigns:read": {
+      "consent": {
+        "en": "See ad campaigns ({objects}), their links and statistics",
+        "ru": "Видеть рекламные кампании ({objects}), их ссылки и статистику"
+      },
+      "danger": {
+        "base": "low"
+      },
+      "fields": {
+        "base": "public"
+      },
+      "objects": {
+        "allowed": [
+          "own",
+          "all"
+        ],
+        "default": "own"
+      },
+      "phase": "1",
+      "resource": "campaign",
+      "review": {
+        "registry": "auto"
+      },
+      "since": "3.0",
+      "tiers": [
+        "core",
+        "official",
+        "verified",
+        "community",
+        "local"
+      ],
+      "title": {
+        "en": "Campaigns: read",
+        "ru": "Кампании: чтение"
+      },
+      "v2": []
+    },
+    "campaigns:write": {
+      "consent": {
+        "en": "Create and change ad campaigns ({objects}) and their /start links: up to {changes_per_day} changes a day",
+        "ru": "Создавать и менять рекламные кампании ({objects}) и их ссылки /start: до {changes_per_day} правок в сутки"
+      },
+      "danger": {
+        "base": "sens"
+      },
+      "fields": {
+        "base": "public"
+      },
+      "limits": {
+        "changes_per_day": {
+          "default": 100,
+          "max": 1000
+        }
+      },
+      "objects": {
+        "allowed": [
+          "own",
+          "all"
+        ],
+        "default": "own"
+      },
+      "phase": "1",
+      "resource": "campaign",
+      "review": {
+        "manual_if": {
+          "objects": [
+            "all"
+          ]
+        },
+        "registry": "auto"
+      },
+      "since": "3.0",
+      "tiers": [
+        "core",
+        "official",
+        "verified",
+        "community",
+        "local"
+      ],
+      "title": {
+        "en": "Campaigns: write",
+        "ru": "Кампании: изменение"
+      },
+      "v2": []
+    },
+    "catalog:read": {
+      "consent": {
+        "en": "See tariffs, packages, offers, prices and payment methods",
+        "ru": "Видеть тарифы, пакеты, офферы, цены и способы оплаты"
+      },
+      "danger": {
+        "base": "low"
+      },
+      "fields": {
+        "base": "public"
+      },
+      "objects": {
+        "allowed": [],
+        "default": null
+      },
+      "phase": "1",
+      "resource": "catalog",
+      "review": {
+        "registry": "auto"
+      },
+      "since": "3.0",
+      "tiers": [
+        "core",
+        "official",
+        "verified",
+        "community",
+        "local"
+      ],
+      "title": {
+        "en": "Catalog: read",
+        "ru": "Каталог: чтение"
+      },
+      "v2": [
+        "bot",
+        "billing:invoice"
+      ]
+    },
+    "catalog:write": {
+      "consent": {
+        "en": "Change tariffs, packages and offers ({objects}) within the admin's price bounds: per 30 days {price_per_30d_bounds}, per GiB {package_price_per_gib_bounds}; up to {changes_per_day} changes a day. The add-on sets no endless or unlimited tariffs, gifts, servers or groups",
+        "ru": "Менять тарифы, пакеты и офферы {objects} в границах цен админа: за 30 дней {price_per_30d_bounds}, за ГиБ {package_price_per_gib_bounds}; до {changes_per_day} правок в сутки. Бессрочные тарифы, тарифы без лимита трафика, подарки, серверы и группы аддон не задаёт"
+      },
+      "danger": {
+        "base": "crit"
+      },
+      "fields": {
+        "base": "public"
+      },
+      "limits": {
+        "changes_per_day": {
+          "default": 0,
+          "max": 1000
+        },
+        "package_price_per_gib_bounds": {
+          "default": null,
+          "max": null
+        },
+        "price_per_30d_bounds": {
+          "default": null,
+          "max": null
+        }
+      },
+      "objects": {
+        "allowed": [
+          "own",
+          "all"
+        ],
+        "default": "own"
+      },
+      "phase": "1",
+      "resource": "catalog",
+      "review": {
+        "registry": "manual"
+      },
+      "since": "3.0",
+      "tiers": [
+        "core",
+        "official",
+        "verified",
+        "community",
+        "local"
+      ],
+      "title": {
+        "en": "Catalog: write",
+        "ru": "Каталог: изменение"
+      },
+      "v2": []
+    },
+    "devices:read": {
+      "consent": {
+        "en": "See devices of {objects}: platform and time{pii:, device labels}",
+        "ru": "Видеть устройства {objects}: платформу и время{pii:, названия устройств}"
+      },
+      "danger": {
+        "base": "sens",
+        "combos": [
+          "K1"
+        ]
+      },
+      "fields": {
+        "base": "public",
+        "optional": [
+          "pii"
+        ]
+      },
+      "objects": {
+        "allowed": [
+          "subject",
+          "contacts",
+          "own",
+          "segment",
+          "all"
+        ],
+        "default": "subject"
+      },
+      "phase": "1",
+      "resource": "user",
+      "review": {
+        "manual_if": {
+          "fields": [
+            "pii"
+          ],
+          "objects": [
+            "all"
+          ]
+        },
+        "registry": "auto"
+      },
+      "since": "3.0",
+      "tiers": [
+        "core",
+        "official",
+        "verified",
+        "community",
+        "local"
+      ],
+      "title": {
+        "en": "Devices",
+        "ru": "Устройства"
+      },
+      "v2": [
+        "users:read"
+      ]
+    },
+    "events.devices:read": {
+      "consent": {
+        "en": "Receive device bind and unbind events of {objects}: platform{pii:, device label}",
+        "ru": "Получать привязки и отвязки устройств {objects}: платформа{pii:, название устройства}"
+      },
+      "danger": {
+        "base": "sens",
+        "combos": [
+          "K1"
+        ]
+      },
+      "fields": {
+        "base": "public",
+        "optional": [
+          "pii"
+        ]
+      },
+      "objects": {
+        "allowed": [
+          "contacts",
+          "own",
+          "segment",
+          "all"
+        ],
+        "default": "own"
+      },
+      "phase": "1",
+      "resource": "user",
+      "review": {
+        "manual_if": {
+          "fields": [
+            "pii"
+          ],
+          "objects": [
+            "all"
+          ]
+        },
+        "registry": "auto"
+      },
+      "since": "3.0",
+      "tiers": [
+        "core",
+        "official",
+        "verified",
+        "community",
+        "local"
+      ],
+      "title": {
+        "en": "Device events",
+        "ru": "События устройств"
+      },
+      "v2": [
+        "events"
+      ]
+    },
+    "events.nodes:read": {
+      "consent": {
+        "en": "Receive node and inbound events without addresses",
+        "ru": "Получать события нод и инбаундов без адресов"
+      },
+      "danger": {
+        "base": "low"
+      },
+      "fields": {
+        "base": "public"
+      },
+      "objects": {
+        "allowed": [
+          "all"
+        ],
+        "default": "all"
+      },
+      "phase": "1",
+      "resource": "node",
+      "review": {
+        "registry": "auto"
+      },
+      "since": "3.0",
+      "tiers": [
+        "core",
+        "official",
+        "verified",
+        "community",
+        "local"
+      ],
+      "title": {
+        "en": "Node events",
+        "ru": "События нод"
+      },
+      "v2": [
+        "events"
+      ]
+    },
+    "events.payments:read": {
+      "consent": {
+        "en": "Receive payment and top-up events of {objects}: amount, method, offer, subscription{pii:, Telegram ID}",
+        "ru": "Получать события оплат и пополнений {objects}: сумма, способ, оффер, подписка{pii:, Telegram ID}"
+      },
+      "danger": {
+        "base": "sens",
+        "combos": [
+          "K1"
+        ]
+      },
+      "fields": {
+        "base": "public",
+        "optional": [
+          "pii"
+        ]
+      },
+      "objects": {
+        "allowed": [
+          "contacts",
+          "own",
+          "segment",
+          "all"
+        ],
+        "default": "own"
+      },
+      "phase": "1",
+      "resource": "payment",
+      "review": {
+        "manual_if": {
+          "fields": [
+            "pii"
+          ],
+          "objects": [
+            "all"
+          ]
+        },
+        "registry": "auto"
+      },
+      "since": "3.0",
+      "tiers": [
+        "core",
+        "official",
+        "verified",
+        "community",
+        "local"
+      ],
+      "title": {
+        "en": "Payment events",
+        "ru": "События оплат"
+      },
+      "v2": [
+        "events"
+      ]
+    },
+    "events.promo:read": {
+      "consent": {
+        "en": "Receive promo code redemptions of {objects}: code (whoever sees it can use it), discount, subscription",
+        "ru": "Получать погашения промокодов {objects}: код (кто его видит, может применить), скидка, подписка"
+      },
+      "danger": {
+        "base": "sens"
+      },
+      "fields": {
+        "base": "public"
+      },
+      "objects": {
+        "allowed": [
+          "contacts",
+          "own",
+          "segment",
+          "all"
+        ],
+        "default": "own"
+      },
+      "phase": "1",
+      "resource": "promocode",
+      "review": {
+        "manual_if": {
+          "objects": [
+            "all"
+          ]
+        },
+        "registry": "auto"
+      },
+      "since": "3.0",
+      "tiers": [
+        "core",
+        "official",
+        "verified",
+        "community",
+        "local"
+      ],
+      "title": {
+        "en": "Promo code events",
+        "ru": "События промокодов"
+      },
+      "v2": []
+    },
+    "events.users:read": {
+      "consent": {
+        "en": "Receive subscription events of {objects}: state, tariff, expiry, traffic{pii:, name and Telegram ID}",
+        "ru": "Получать события подписок {objects}: состояние, тариф, сроки, трафик{pii:, имя и Telegram ID}"
+      },
+      "danger": {
+        "base": "sens",
+        "combos": [
+          "K1"
+        ]
+      },
+      "fields": {
+        "base": "public",
+        "optional": [
+          "pii"
+        ]
+      },
+      "objects": {
+        "allowed": [
+          "contacts",
+          "own",
+          "segment",
+          "all"
+        ],
+        "default": "own"
+      },
+      "phase": "1",
+      "resource": "user",
+      "review": {
+        "manual_if": {
+          "fields": [
+            "pii"
+          ],
+          "objects": [
+            "all"
+          ]
+        },
+        "registry": "auto"
+      },
+      "since": "3.0",
+      "tiers": [
+        "core",
+        "official",
+        "verified",
+        "community",
+        "local"
+      ],
+      "title": {
+        "en": "Subscription events",
+        "ru": "События подписок"
+      },
+      "v2": [
+        "events"
+      ]
+    },
+    "events.x:read": {
+      "consent": {
+        "en": "Receive events of add-ons {refs}{pii:, with personal data}",
+        "ru": "Получать события аддонов {refs}{pii:, с персональными данными}"
+      },
+      "danger": {
+        "base": "low",
+        "combos": [
+          "K1"
+        ],
+        "fields": {
+          "pii": "sens"
+        }
+      },
+      "fields": {
+        "base": "public",
+        "optional": [
+          "pii"
+        ]
+      },
+      "objects": {
+        "allowed": [
+          "refs"
+        ],
+        "default": "refs"
+      },
+      "phase": "2",
+      "resource": "event",
+      "review": {
+        "manual_if": {
+          "fields": [
+            "pii"
+          ]
+        },
+        "registry": "auto"
+      },
+      "since": "3.0",
+      "tiers": [
+        "core",
+        "official",
+        "verified",
+        "community",
+        "local"
+      ],
+      "title": {
+        "en": "Other add-ons' events",
+        "ru": "События других аддонов"
+      },
+      "v2": []
+    },
+    "hooks:before.device.bind": {
+      "consent": {
+        "en": "Deny binding a new device; HWID arrives only as an HMAC",
+        "ru": "Запрещать привязку нового устройства; HWID приходит только в виде HMAC"
+      },
+      "danger": {
+        "base": "crit",
+        "tiers": {
+          "community": "sens",
+          "local": "sens"
+        }
+      },
+      "dev_mode": true,
+      "fields": {
+        "base": "public"
+      },
+      "objects": {
+        "allowed": [],
+        "default": null
+      },
+      "phase": "3",
+      "resource": "hook",
+      "review": {
+        "registry": "manual"
+      },
+      "since": "3.0",
+      "tier_limits": {
+        "community": {
+          "decisions": [
+            "deny"
+          ],
+          "no_output_channels": true
+        },
+        "local": {
+          "decisions": [
+            "deny"
+          ],
+          "no_output_channels": true
+        }
+      },
+      "tiers": [
+        "core",
+        "official",
+        "verified",
+        "community",
+        "local"
+      ],
+      "title": {
+        "en": "Hook before device bind",
+        "ru": "Хук перед привязкой устройства"
+      },
+      "v2": []
+    },
+    "hooks:before.free_plan": {
+      "consent": {
+        "en": "Deny a free plan",
+        "ru": "Запрещать выдачу бесплатного тарифа"
+      },
+      "danger": {
+        "base": "crit"
+      },
+      "dev_mode": true,
+      "fields": {
+        "base": "public"
+      },
+      "objects": {
+        "allowed": [],
+        "default": null
+      },
+      "phase": "3",
+      "resource": "hook",
+      "review": {
+        "registry": "never"
+      },
+      "since": "3.0",
+      "tiers": [
+        "core",
+        "official",
+        "verified"
+      ],
+      "title": {
+        "en": "Hook before free plan",
+        "ru": "Хук перед бесплатным тарифом"
+      },
+      "v2": []
+    },
+    "hooks:before.invoice": {
+      "consent": {
+        "en": "Deny an invoice or give a discount up to {discount_pct_max}% before it is created",
+        "ru": "Запрещать счёт или давать скидку до {discount_pct_max}% до его создания"
+      },
+      "danger": {
+        "base": "crit"
+      },
+      "dev_mode": true,
+      "fields": {
+        "base": "public"
+      },
+      "limits": {
+        "discount_pct_max": {
+          "default": 0,
+          "max": 100
+        }
+      },
+      "objects": {
+        "allowed": [],
+        "default": null
+      },
+      "phase": "3",
+      "resource": "hook",
+      "review": {
+        "registry": "never"
+      },
+      "since": "3.0",
+      "tiers": [
+        "core",
+        "official",
+        "verified"
+      ],
+      "title": {
+        "en": "Hook before invoice",
+        "ru": "Хук перед счётом"
+      },
+      "v2": []
+    },
+    "hooks:before.promo.resolve": {
+      "consent": {
+        "en": "Give an own discount up to {discount_pct_max}% or reject the code on entry",
+        "ru": "Давать свою скидку до {discount_pct_max}% или отклонять код при вводе"
+      },
+      "danger": {
+        "base": "crit"
+      },
+      "dev_mode": true,
+      "fields": {
+        "base": "public"
+      },
+      "limits": {
+        "discount_pct_max": {
+          "default": 0,
+          "max": 100
+        }
+      },
+      "objects": {
+        "allowed": [],
+        "default": null
+      },
+      "phase": "3",
+      "resource": "hook",
+      "review": {
+        "registry": "never"
+      },
+      "since": "3.0",
+      "tiers": [
+        "core",
+        "official",
+        "verified"
+      ],
+      "title": {
+        "en": "Hook on promo code entry",
+        "ru": "Хук при вводе промокода"
+      },
+      "v2": []
+    },
+    "hooks:before.tariff.switch": {
+      "consent": {
+        "en": "Deny tariff switches by list",
+        "ru": "Запрещать смену тарифа по списку"
+      },
+      "danger": {
+        "base": "crit"
+      },
+      "dev_mode": true,
+      "fields": {
+        "base": "public"
+      },
+      "objects": {
+        "allowed": [],
+        "default": null
+      },
+      "phase": "3",
+      "resource": "hook",
+      "review": {
+        "registry": "never"
+      },
+      "since": "3.0",
+      "tiers": [
+        "core",
+        "official",
+        "verified"
+      ],
+      "title": {
+        "en": "Hook before tariff switch",
+        "ru": "Хук перед сменой тарифа"
+      },
+      "v2": []
+    },
+    "hooks:before.trial": {
+      "consent": {
+        "en": "Deny a trial",
+        "ru": "Запрещать выдачу пробника"
+      },
+      "danger": {
+        "base": "crit",
+        "tiers": {
+          "community": "sens",
+          "local": "sens"
+        }
+      },
+      "dev_mode": true,
+      "fields": {
+        "base": "public"
+      },
+      "objects": {
+        "allowed": [],
+        "default": null
+      },
+      "phase": "3",
+      "resource": "hook",
+      "review": {
+        "registry": "manual"
+      },
+      "since": "3.0",
+      "tier_limits": {
+        "community": {
+          "decisions": [
+            "deny"
+          ],
+          "no_output_channels": true
+        },
+        "local": {
+          "decisions": [
+            "deny"
+          ],
+          "no_output_channels": true
+        }
+      },
+      "tiers": [
+        "core",
+        "official",
+        "verified",
+        "community",
+        "local"
+      ],
+      "title": {
+        "en": "Hook before trial",
+        "ru": "Хук перед пробником"
+      },
+      "v2": []
+    },
+    "hooks:before.user.create": {
+      "consent": {
+        "en": "Deny subscription creation or set tags and own annotations on it",
+        "ru": "Запрещать создание подписки или ставить на неё теги и свои пометки"
+      },
+      "danger": {
+        "base": "crit",
+        "tiers": {
+          "community": "sens",
+          "local": "sens"
+        }
+      },
+      "dev_mode": true,
+      "fields": {
+        "base": "public"
+      },
+      "objects": {
+        "allowed": [],
+        "default": null
+      },
+      "phase": "3",
+      "resource": "hook",
+      "review": {
+        "registry": "manual"
+      },
+      "since": "3.0",
+      "tier_limits": {
+        "community": {
+          "decisions": [
+            "deny"
+          ],
+          "no_output_channels": true
+        },
+        "local": {
+          "decisions": [
+            "deny"
+          ],
+          "no_output_channels": true
+        }
+      },
+      "tiers": [
+        "core",
+        "official",
+        "verified",
+        "community",
+        "local"
+      ],
+      "title": {
+        "en": "Hook before subscription create",
+        "ru": "Хук перед созданием подписки"
+      },
+      "v2": []
+    },
+    "hooks:before.user.remove": {
+      "consent": {
+        "en": "Deny removal of listed subscriptions",
+        "ru": "Запрещать удаление подписок по списку"
+      },
+      "danger": {
+        "base": "crit"
+      },
+      "dev_mode": true,
+      "fields": {
+        "base": "public"
+      },
+      "objects": {
+        "allowed": [],
+        "default": null
+      },
+      "phase": "3",
+      "resource": "hook",
+      "review": {
+        "registry": "never"
+      },
+      "since": "3.0",
+      "tiers": [
+        "core",
+        "official",
+        "verified"
+      ],
+      "title": {
+        "en": "Hook before subscription removal",
+        "ru": "Хук перед удалением подписок"
+      },
+      "v2": []
+    },
+    "inbounds:read": {
+      "consent": {
+        "en": "See inbounds without keys",
+        "ru": "Видеть инбаунды без ключей"
+      },
+      "danger": {
+        "base": "low"
+      },
+      "fields": {
+        "base": "public"
+      },
+      "objects": {
+        "allowed": [],
+        "default": null
+      },
+      "phase": "1",
+      "resource": "inbound",
+      "review": {
+        "registry": "auto"
+      },
+      "since": "3.0",
+      "tiers": [
+        "core",
+        "official",
+        "verified",
+        "community",
+        "local"
+      ],
+      "title": {
+        "en": "Inbounds: read",
+        "ru": "Инбаунды: чтение"
+      },
+      "v2": [
+        "inbounds:read"
+      ]
+    },
+    "inbounds:write": {
+      "consent": {
+        "en": "Enable and disable inbounds, change port and SNI: up to {changes_per_day} changes a day",
+        "ru": "Включать и выключать инбаунды, менять порт и SNI: до {changes_per_day} правок в сутки"
+      },
+      "danger": {
+        "base": "crit"
+      },
+      "fields": {
+        "base": "public"
+      },
+      "limits": {
+        "changes_per_day": {
+          "default": 0,
+          "max": 1000
+        }
+      },
+      "objects": {
+        "allowed": [],
+        "default": null
+      },
+      "phase": "1",
+      "resource": "inbound",
+      "review": {
+        "registry": "manual"
+      },
+      "since": "3.0",
+      "tiers": [
+        "core",
+        "official",
+        "verified",
+        "community",
+        "local"
+      ],
+      "title": {
+        "en": "Inbounds: write",
+        "ru": "Инбаунды: изменение"
+      },
+      "v2": [
+        "inbounds:write"
+      ]
+    },
+    "lifecycle:read": {
+      "consent": {
+        "en": "See lifecycle settings and inactive subscriptions",
+        "ru": "Видеть настройки жизненного цикла и неактивные подписки"
+      },
+      "danger": {
+        "base": "low"
+      },
+      "fields": {
+        "base": "public"
+      },
+      "objects": {
+        "allowed": [],
+        "default": null
+      },
+      "phase": "1",
+      "resource": "user",
+      "review": {
+        "registry": "auto"
+      },
+      "since": "3.0",
+      "tiers": [
+        "core",
+        "official",
+        "verified",
+        "community",
+        "local"
+      ],
+      "title": {
+        "en": "Lifecycle",
+        "ru": "Жизненный цикл"
+      },
+      "v2": []
+    },
+    "net:via_node": {
+      "consent": {
+        "en": "Reach declared hosts through a node",
+        "ru": "Выходить в сеть через ноду на объявленные хосты"
+      },
+      "danger": {
+        "base": "crit"
+      },
+      "dev_mode": true,
+      "fields": {
+        "base": "public"
+      },
+      "objects": {
+        "allowed": [],
+        "default": null
+      },
+      "phase": "3",
+      "resource": "node",
+      "review": {
+        "registry": "never"
+      },
+      "since": "3.0",
+      "tiers": [
+        "core",
+        "official",
+        "verified"
+      ],
+      "title": {
+        "en": "Egress via node",
+        "ru": "Выход через ноду"
+      },
+      "v2": []
+    },
+    "node.data:write": {
+      "consent": {
+        "en": "Push CIDR, domain and port sets to nodes",
+        "ru": "Передавать на ноды наборы CIDR, доменов и портов"
+      },
+      "danger": {
+        "base": "crit"
+      },
+      "fields": {
+        "base": "public"
+      },
+      "objects": {
+        "allowed": [],
+        "default": null
+      },
+      "phase": "3",
+      "resource": "node",
+      "review": {
+        "registry": "never"
+      },
+      "since": "3.0",
+      "tiers": [
+        "core",
+        "official",
+        "verified"
+      ],
+      "title": {
+        "en": "Node data sets",
+        "ru": "Наборы для нод"
+      },
+      "v2": []
+    },
+    "node:protocol": {
+      "consent": {
+        "en": "Run an own connection protocol on nodes",
+        "ru": "Запускать свой протокол подключения на нодах"
+      },
+      "danger": {
+        "base": "crit"
+      },
+      "fields": {
+        "base": "public"
+      },
+      "objects": {
+        "allowed": [],
+        "default": null
+      },
+      "phase": "3",
+      "resource": "node",
+      "review": {
+        "registry": "never"
+      },
+      "since": "3.0",
+      "tiers": [
+        "core",
+        "official",
+        "verified"
+      ],
+      "title": {
+        "en": "Node protocol",
+        "ru": "Протокол на нодах"
+      },
+      "v2": []
+    },
+    "nodes.check:run": {
+      "consent": {
+        "en": "Run panel checks of nodes, including from Russia, results without addresses: up to {checks_per_day} checks a day",
+        "ru": "Запускать проверку нод панелью, в том числе из России, без адресов в итоге: до {checks_per_day} проверок в сутки"
+      },
+      "danger": {
+        "base": "low"
+      },
+      "fields": {
+        "base": "public"
+      },
+      "limits": {
+        "checks_per_day": {
+          "default": 24,
+          "max": 288
+        }
+      },
+      "objects": {
+        "allowed": [],
+        "default": null
+      },
+      "phase": "1",
+      "resource": "node",
+      "review": {
+        "registry": "auto"
+      },
+      "since": "3.0",
+      "tiers": [
+        "core",
+        "official",
+        "verified",
+        "community",
+        "local"
+      ],
+      "title": {
+        "en": "Node checks",
+        "ru": "Проверка нод"
+      },
+      "v2": []
+    },
+    "nodes:read": {
+      "consent": {
+        "en": "See nodes without addresses and keys",
+        "ru": "Видеть ноды без адресов и ключей"
+      },
+      "danger": {
+        "base": "low"
+      },
+      "fields": {
+        "base": "public"
+      },
+      "objects": {
+        "allowed": [],
+        "default": null
+      },
+      "phase": "1",
+      "resource": "node",
+      "review": {
+        "registry": "auto"
+      },
+      "since": "3.0",
+      "tiers": [
+        "core",
+        "official",
+        "verified",
+        "community",
+        "local"
+      ],
+      "title": {
+        "en": "Nodes",
+        "ru": "Ноды"
+      },
+      "v2": [
+        "nodes:read"
+      ]
+    },
+    "notify:credentials": {
+      "consent": {
+        "en": "Receive the subscription link inside notifications the add-on delivers: anyone holding it can connect as the subscriber",
+        "ru": "Получать ссылку подписки в текстах уведомлений, которые доставляет аддон: с ней можно подключиться вместо подписчика"
+      },
+      "danger": {
+        "base": "crit"
+      },
+      "dev_mode": true,
+      "fields": {
+        "base": "credential"
+      },
+      "objects": {
+        "allowed": [],
+        "default": null
+      },
+      "phase": "2",
+      "resource": "user",
+      "review": {
+        "registry": "never"
+      },
+      "since": "3.0",
+      "tiers": [
+        "core",
+        "official",
+        "verified"
+      ],
+      "title": {
+        "en": "Subscription link in notifications",
+        "ru": "Ссылка подписки в уведомлениях"
+      },
+      "v2": []
+    },
+    "org:write": {
+      "consent": {
+        "en": "Change folders, groups and subscription templates: up to {changes_per_day} changes a day",
+        "ru": "Менять папки, группы и шаблоны подписок: до {changes_per_day} правок в сутки"
+      },
+      "danger": {
+        "base": "crit",
+        "combos": [
+          "K2"
+        ]
+      },
+      "fields": {
+        "base": "public"
+      },
+      "limits": {
+        "changes_per_day": {
+          "default": 0,
+          "max": 1000
+        }
+      },
+      "objects": {
+        "allowed": [],
+        "default": null
+      },
+      "phase": "1",
+      "resource": "org",
+      "review": {
+        "registry": "manual"
+      },
+      "since": "3.0",
+      "tiers": [
+        "core",
+        "official",
+        "verified",
+        "community",
+        "local"
+      ],
+      "title": {
+        "en": "Folders, groups, subscription templates",
+        "ru": "Папки, группы, шаблоны подписок"
+      },
+      "v2": []
+    },
+    "pages:write": {
+      "consent": {
+        "en": "Change pages on panel domains (site, subscription page, docs and group pages): up to {changes_per_day} changes a day",
+        "ru": "Менять страницы на доменах панели — сайт, страницу подписки, документацию и страницы групп: до {changes_per_day} правок в сутки"
+      },
+      "danger": {
+        "base": "crit"
+      },
+      "dev_mode": true,
+      "fields": {
+        "base": "public"
+      },
+      "limits": {
+        "changes_per_day": {
+          "default": 100,
+          "max": 1000
+        }
+      },
+      "objects": {
+        "allowed": [],
+        "default": null
+      },
+      "phase": "1",
+      "resource": "page",
+      "review": {
+        "registry": "never"
+      },
+      "since": "3.0",
+      "tiers": [
+        "core",
+        "official",
+        "verified"
+      ],
+      "title": {
+        "en": "Pages on panel domains",
+        "ru": "Страницы на доменах панели"
+      },
+      "v2": []
+    },
+    "promo:read": {
+      "consent": {
+        "en": "See promo codes ({objects}) without the codes themselves, and their redemptions{pii:, with Telegram ID}",
+        "ru": "Видеть промокоды ({objects}) без самих кодов и их погашения{pii:, с Telegram ID}"
+      },
+      "danger": {
+        "base": "low",
+        "fields": {
+          "pii": "sens"
+        }
+      },
+      "fields": {
+        "base": "public",
+        "optional": [
+          "pii"
+        ]
+      },
+      "objects": {
+        "allowed": [
+          "own",
+          "all"
+        ],
+        "default": "own"
+      },
+      "phase": "1",
+      "resource": "promocode",
+      "review": {
+        "registry": "auto"
+      },
+      "since": "3.0",
+      "tiers": [
+        "core",
+        "official",
+        "verified",
+        "community",
+        "local"
+      ],
+      "title": {
+        "en": "Promo codes: read",
+        "ru": "Промокоды: чтение"
+      },
+      "v2": []
+    },
+    "promo:write": {
+      "consent": {
+        "en": "Create and change promo codes ({objects}): percent discounts only, up to {discount_pct_max}%, up to {codes_per_day} codes a day, up to {uses_per_code_max} uses a code",
+        "ru": "Создавать и менять промокоды ({objects}): только скидка в процентах, до {discount_pct_max}%, до {codes_per_day} кодов в сутки, до {uses_per_code_max} активаций на код"
+      },
+      "danger": {
+        "base": "crit"
+      },
+      "fields": {
+        "base": "public"
+      },
+      "limits": {
+        "codes_per_day": {
+          "default": 0,
+          "max": 10000
+        },
+        "discount_pct_max": {
+          "default": 0,
+          "max": 100
+        },
+        "uses_per_code_max": {
+          "default": 0,
+          "max": 100000
+        }
+      },
+      "objects": {
+        "allowed": [
+          "own",
+          "all"
+        ],
+        "default": "own"
+      },
+      "phase": "1",
+      "resource": "promocode",
+      "review": {
+        "registry": "manual"
+      },
+      "since": "3.0",
+      "tiers": [
+        "core",
+        "official",
+        "verified",
+        "community",
+        "local"
+      ],
+      "title": {
+        "en": "Promo codes: write",
+        "ru": "Промокоды: изменение"
+      },
+      "v2": []
+    },
+    "service:read": {
+      "consent": {
+        "en": "See brand, support contact, device binding rule and languages",
+        "ru": "Видеть бренд, адрес поддержки, правило привязки устройств и языки"
+      },
+      "danger": {
+        "base": "low"
+      },
+      "fields": {
+        "base": "public"
+      },
+      "objects": {
+        "allowed": [],
+        "default": null
+      },
+      "phase": "1",
+      "resource": "service",
+      "review": {
+        "registry": "auto"
+      },
+      "since": "3.0",
+      "tiers": [
+        "core",
+        "official",
+        "verified",
+        "community",
+        "local"
+      ],
+      "title": {
+        "en": "Service",
+        "ru": "Сервис"
+      },
+      "v2": [
+        "bot"
+      ]
+    },
+    "stats:read": {
+      "consent": {
+        "en": "See dashboard aggregates",
+        "ru": "Видеть агрегаты дашборда"
+      },
+      "danger": {
+        "base": "low"
+      },
+      "fields": {
+        "base": "public"
+      },
+      "objects": {
+        "allowed": [],
+        "default": null
+      },
+      "phase": "1",
+      "resource": "stats",
+      "review": {
+        "registry": "auto"
+      },
+      "since": "3.0",
+      "tiers": [
+        "core",
+        "official",
+        "verified",
+        "community",
+        "local"
+      ],
+      "title": {
+        "en": "Statistics",
+        "ru": "Статистика"
+      },
+      "v2": []
+    },
+    "storage:series": {
+      "consent": {
+        "en": "Store time series for up to 90 days",
+        "ru": "Хранить ряды данных до 90 дней"
+      },
+      "danger": {
+        "base": "low"
+      },
+      "fields": {
+        "base": "public"
+      },
+      "objects": {
+        "allowed": [],
+        "default": null
+      },
+      "phase": "2",
+      "resource": "series",
+      "review": {
+        "registry": "auto"
+      },
+      "since": "3.0",
+      "tiers": [
+        "core",
+        "official",
+        "verified",
+        "community",
+        "local"
+      ],
+      "title": {
+        "en": "Time series",
+        "ru": "Ряды данных"
+      },
+      "v2": []
+    },
+    "traffic-control:write": {
+      "consent": {
+        "en": "Change routing, outbounds, node routing, templates and snippets, subscription rules and apps, exit DNS, inbound hosts and filters: up to {changes_per_day} changes a day",
+        "ru": "Менять маршрутизацию, outbounds, маршрутизацию нод, шаблоны и сниппеты, правила и приложения выдачи, DNS выхода, хосты инбаундов и фильтры: до {changes_per_day} правок в сутки"
+      },
+      "danger": {
+        "base": "crit"
+      },
+      "dev_mode": true,
+      "fields": {
+        "base": "public"
+      },
+      "limits": {
+        "changes_per_day": {
+          "default": 0,
+          "max": 1000
+        }
+      },
+      "objects": {
+        "allowed": [],
+        "default": null
+      },
+      "phase": "1",
+      "resource": "routing",
+      "review": {
+        "registry": "never"
+      },
+      "since": "3.0",
+      "tiers": [
+        "core",
+        "official",
+        "verified"
+      ],
+      "title": {
+        "en": "Traffic control",
+        "ru": "Управление трафиком"
+      },
+      "v2": []
+    },
+    "traffic.detail:read": {
+      "consent": {
+        "en": "See online IPs, visited sites, torrent hits, subscription log and app reports of {objects}",
+        "ru": "Видеть IP онлайн, посещённые сайты, торрент-срабатывания, журнал подписки и отчёты приложений {objects}"
+      },
+      "danger": {
+        "base": "crit"
+      },
+      "dev_mode": true,
+      "fields": {
+        "base": "pii"
+      },
+      "objects": {
+        "allowed": [
+          "subject",
+          "segment",
+          "all"
+        ],
+        "default": "subject"
+      },
+      "phase": "1",
+      "resource": "user",
+      "review": {
+        "registry": "never"
+      },
+      "since": "3.0",
+      "tiers": [
+        "core",
+        "official",
+        "verified"
+      ],
+      "title": {
+        "en": "Traffic details",
+        "ru": "Подробный трафик"
+      },
+      "v2": []
+    },
+    "traffic:read": {
+      "consent": {
+        "en": "See traffic counters of {objects} by node and period",
+        "ru": "Видеть счётчики трафика {objects} по нодам и периодам"
+      },
+      "danger": {
+        "base": "low",
+        "objects": {
+          "all": "sens",
+          "contacts": "sens",
+          "segment": "sens"
+        }
+      },
+      "fields": {
+        "base": "public"
+      },
+      "objects": {
+        "allowed": [
+          "subject",
+          "contacts",
+          "own",
+          "segment",
+          "all"
+        ],
+        "default": "subject"
+      },
+      "phase": "1",
+      "resource": "user",
+      "review": {
+        "registry": "auto"
+      },
+      "since": "3.0",
+      "tiers": [
+        "core",
+        "official",
+        "verified",
+        "community",
+        "local"
+      ],
+      "title": {
+        "en": "Traffic",
+        "ru": "Трафик"
+      },
+      "v2": []
+    },
+    "transform:format": {
+      "consent": {
+        "en": "Serve subscriptions in an own format: a module without network, storage or secrets; the panel serves the answer",
+        "ru": "Отдавать подписку в своём формате: модуль без сети, хранилища и секретов, ответ отдаёт панель"
+      },
+      "danger": {
+        "base": "crit"
+      },
+      "dev_mode": true,
+      "fields": {
+        "base": "credential"
+      },
+      "objects": {
+        "allowed": [],
+        "default": null
+      },
+      "phase": "3",
+      "resource": "subscription",
+      "review": {
+        "registry": "never"
+      },
+      "since": "3.0",
+      "tiers": [
+        "core",
+        "official",
+        "verified"
+      ],
+      "title": {
+        "en": "Own subscription format",
+        "ru": "Свой формат подписки"
+      },
+      "v2": []
+    },
+    "transform:policy": {
+      "consent": {
+        "en": "Change order, names and visibility of servers in subscriptions without touching addresses and keys",
+        "ru": "Менять порядок, имена и видимость серверов в подписках без смены адресов и ключей"
+      },
+      "danger": {
+        "base": "sens"
+      },
+      "fields": {
+        "base": "public"
+      },
+      "objects": {
+        "allowed": [],
+        "default": null
+      },
+      "phase": "2",
+      "resource": "subscription",
+      "review": {
+        "registry": "auto"
+      },
+      "since": "3.0",
+      "tiers": [
+        "core",
+        "official",
+        "verified",
+        "community",
+        "local"
+      ],
+      "title": {
+        "en": "Subscription policy",
+        "ru": "Политика выдачи"
+      },
+      "v2": []
+    },
+    "transform:servers": {
+      "consent": {
+        "en": "Add own servers to subscriptions; you review and approve the difference",
+        "ru": "Добавлять свои серверы в подписки; разницу вы увидите и одобрите"
+      },
+      "danger": {
+        "base": "crit"
+      },
+      "dev_mode": true,
+      "fields": {
+        "base": "public"
+      },
+      "objects": {
+        "allowed": [],
+        "default": null
+      },
+      "phase": "3",
+      "resource": "subscription",
+      "review": {
+        "registry": "never"
+      },
+      "since": "3.0",
+      "tiers": [
+        "core",
+        "official",
+        "verified"
+      ],
+      "title": {
+        "en": "Own servers in subscriptions",
+        "ru": "Свои серверы в подписке"
+      },
+      "v2": []
+    },
+    "users.fields:read": {
+      "consent": {
+        "en": "See admin-defined fields and their values for {objects}{pii:, including personal ones}",
+        "ru": "Видеть поля, которые завёл админ, и их значения у {objects}{pii:, включая персональные}"
+      },
+      "danger": {
+        "base": "low",
+        "combos": [
+          "K1"
+        ],
+        "fields": {
+          "pii": "sens"
+        }
+      },
+      "fields": {
+        "base": "public",
+        "optional": [
+          "pii"
+        ]
+      },
+      "objects": {
+        "allowed": [
+          "subject",
+          "contacts",
+          "own",
+          "segment",
+          "all"
+        ],
+        "default": "subject"
+      },
+      "phase": "1",
+      "resource": "user",
+      "review": {
+        "manual_if": {
+          "fields": [
+            "pii"
+          ],
+          "objects": [
+            "all"
+          ]
+        },
+        "registry": "auto"
+      },
+      "since": "3.0",
+      "tiers": [
+        "core",
+        "official",
+        "verified",
+        "community",
+        "local"
+      ],
+      "title": {
+        "en": "Admin fields: read",
+        "ru": "Поля админа: чтение"
+      },
+      "v2": []
+    },
+    "users.fields:write": {
+      "consent": {
+        "en": "Change admin field values for {objects}{pii:, including personal ones}: up to {changes_per_day} changes a day",
+        "ru": "Менять значения полей админа у {objects}{pii:, включая персональные}: до {changes_per_day} правок в сутки"
+      },
+      "danger": {
+        "base": "low",
+        "combos": [
+          "K1"
+        ],
+        "fields": {
+          "pii": "sens"
+        }
+      },
+      "fields": {
+        "base": "public",
+        "optional": [
+          "pii"
+        ]
+      },
+      "limits": {
+        "changes_per_day": {
+          "default": 5000,
+          "max": 50000
+        }
+      },
+      "objects": {
+        "allowed": [
+          "subject",
+          "contacts",
+          "own",
+          "segment",
+          "all"
+        ],
+        "default": "subject"
+      },
+      "phase": "1",
+      "resource": "user",
+      "review": {
+        "manual_if": {
+          "fields": [
+            "pii"
+          ],
+          "objects": [
+            "all"
+          ]
+        },
+        "registry": "auto"
+      },
+      "since": "3.0",
+      "tiers": [
+        "core",
+        "official",
+        "verified",
+        "community",
+        "local"
+      ],
+      "title": {
+        "en": "Admin fields: write",
+        "ru": "Поля админа: запись"
+      },
+      "v2": []
+    },
+    "users.link:read": {
+      "consent": {
+        "en": "See subscription links of {objects}: anyone holding them can connect as the subscriber",
+        "ru": "Видеть ссылки подписок {objects}: с ними можно подключиться вместо подписчика"
+      },
+      "danger": {
+        "base": "crit"
+      },
+      "dev_mode": true,
+      "fields": {
+        "base": "credential"
+      },
+      "objects": {
+        "allowed": [
+          "subject",
+          "own",
+          "segment",
+          "all"
+        ],
+        "default": "subject"
+      },
+      "phase": "1",
+      "resource": "user",
+      "review": {
+        "registry": "never"
+      },
+      "since": "3.0",
+      "tiers": [
+        "core",
+        "official",
+        "verified"
+      ],
+      "title": {
+        "en": "Subscription links",
+        "ru": "Ссылки подписок"
+      },
+      "v2": []
+    },
+    "users:annotate": {
+      "consent": {
+        "en": "Put own annotations on {objects} and select subscriptions by them: up to {changes_per_day} changes a day",
+        "ru": "Ставить свои пометки на {objects} и выбирать подписки по ним: до {changes_per_day} правок в сутки"
+      },
+      "danger": {
+        "base": "low",
+        "combos": [
+          "K2"
+        ]
+      },
+      "fields": {
+        "base": "public"
+      },
+      "limits": {
+        "changes_per_day": {
+          "default": 5000,
+          "max": 50000
+        }
+      },
+      "objects": {
+        "allowed": [
+          "subject",
+          "contacts",
+          "own",
+          "segment",
+          "all"
+        ],
+        "default": "subject"
+      },
+      "phase": "1",
+      "resource": "user",
+      "review": {
+        "registry": "auto"
+      },
+      "since": "3.0",
+      "tiers": [
+        "core",
+        "official",
+        "verified",
+        "community",
+        "local"
+      ],
+      "title": {
+        "en": "Subscriptions: own annotations",
+        "ru": "Подписки: свои пометки"
+      },
+      "v2": []
+    },
+    "users:create": {
+      "consent": {
+        "en": "Create subscriptions only on tariffs {tariffs}: up to {users_per_day} a day",
+        "ru": "Создавать подписки только по тарифам {tariffs}: до {users_per_day} в сутки"
+      },
+      "danger": {
+        "base": "crit"
+      },
+      "fields": {
+        "base": "public"
+      },
+      "limits": {
+        "tariffs": {
+          "default": [],
+          "max": null
+        },
+        "users_per_day": {
+          "default": 0,
+          "max": 1000
+        }
+      },
+      "objects": {
+        "allowed": [],
+        "default": null
+      },
+      "phase": "1",
+      "resource": "user",
+      "review": {
+        "registry": "manual"
+      },
+      "since": "3.0",
+      "tiers": [
+        "core",
+        "official",
+        "verified",
+        "community",
+        "local"
+      ],
+      "title": {
+        "en": "Subscriptions: create",
+        "ru": "Подписки: создание"
+      },
+      "v2": []
+    },
+    "users:delete": {
+      "consent": {
+        "en": "Delete subscriptions created by this add-on",
+        "ru": "Удалять подписки, которые создал этот аддон"
+      },
+      "danger": {
+        "base": "crit"
+      },
+      "fields": {
+        "base": "public"
+      },
+      "objects": {
+        "allowed": [
+          "own"
+        ],
+        "default": "own"
+      },
+      "phase": "1",
+      "resource": "user",
+      "review": {
+        "registry": "manual"
+      },
+      "since": "3.0",
+      "tiers": [
+        "core",
+        "official",
+        "verified",
+        "community",
+        "local"
+      ],
+      "title": {
+        "en": "Subscriptions: delete",
+        "ru": "Подписки: удаление"
+      },
+      "v2": []
+    },
+    "users:grant": {
+      "consent": {
+        "en": "Grant days and traffic to {objects} and switch their tariff: up to {days_per_day} days, {bytes_per_day} and {switches_per_day} tariff switches a day",
+        "ru": "Начислять дни и трафик {objects} и менять тариф: до {days_per_day} дн., {bytes_per_day} и {switches_per_day} смен тарифа в сутки"
+      },
+      "danger": {
+        "base": "crit"
+      },
+      "fields": {
+        "base": "public"
+      },
+      "limits": {
+        "bytes_per_day": {
+          "default": 0,
+          "max": "100TiB"
+        },
+        "days_per_day": {
+          "default": 30,
+          "max": 3650
+        },
+        "switches_per_day": {
+          "default": 0,
+          "max": 1000
+        }
+      },
+      "objects": {
+        "allowed": [
+          "subject",
+          "contacts",
+          "own",
+          "segment",
+          "all",
+          "event"
+        ],
+        "default": "subject"
+      },
+      "phase": "1",
+      "resource": "user",
+      "review": {
+        "registry": "manual"
+      },
+      "since": "3.0",
+      "tiers": [
+        "core",
+        "official",
+        "verified",
+        "community",
+        "local"
+      ],
+      "title": {
+        "en": "Subscriptions: grant",
+        "ru": "Подписки: начисление"
+      },
+      "v2": [
+        "users:grant"
+      ]
+    },
+    "users:moderate": {
+      "consent": {
+        "en": "Disable and enable {objects}, reset connections, reissue links and unbind devices: up to {actions_per_day} actions a day",
+        "ru": "Выключать и включать {objects}, сбрасывать соединения, перевыпускать ссылку и отвязывать устройства: до {actions_per_day} действий в сутки"
+      },
+      "danger": {
+        "base": "crit"
+      },
+      "fields": {
+        "base": "public"
+      },
+      "limits": {
+        "actions_per_day": {
+          "default": 50,
+          "max": 10000
+        }
+      },
+      "objects": {
+        "allowed": [
+          "subject",
+          "contacts",
+          "own",
+          "segment",
+          "all"
+        ],
+        "default": "subject"
+      },
+      "phase": "1",
+      "resource": "user",
+      "review": {
+        "registry": "manual"
+      },
+      "since": "3.0",
+      "tiers": [
+        "core",
+        "official",
+        "verified",
+        "community",
+        "local"
+      ],
+      "title": {
+        "en": "Subscriptions: moderate",
+        "ru": "Подписки: модерация"
+      },
+      "v2": []
+    },
+    "users:read": {
+      "consent": {
+        "en": "See {objects}: state, tariff, expiry and traffic{pii:, name and Telegram}",
+        "ru": "Видеть {objects}: состояние, тариф, срок и трафик{pii:, имя и Telegram}"
+      },
+      "danger": {
+        "base": "low",
+        "combos": [
+          "K1",
+          "K2",
+          "K5"
+        ],
+        "fields": {
+          "pii": "sens"
+        },
+        "objects": {
+          "all": "sens",
+          "contacts": "sens",
+          "segment": "sens"
+        }
+      },
+      "fields": {
+        "base": "public",
+        "optional": [
+          "pii"
+        ]
+      },
+      "objects": {
+        "allowed": [
+          "subject",
+          "contacts",
+          "own",
+          "segment",
+          "all"
+        ],
+        "default": "subject"
+      },
+      "phase": "1",
+      "resource": "user",
+      "review": {
+        "manual_if": {
+          "fields": [
+            "pii"
+          ],
+          "objects": [
+            "all"
+          ]
+        },
+        "registry": "auto"
+      },
+      "since": "3.0",
+      "tiers": [
+        "core",
+        "official",
+        "verified",
+        "community",
+        "local"
+      ],
+      "title": {
+        "en": "Subscriptions: read",
+        "ru": "Подписки: чтение"
+      },
+      "v2": [
+        "users:read",
+        "users:all"
+      ]
+    },
+    "users:write": {
+      "consent": {
+        "en": "Change name, tags and folder of {objects}: up to {changes_per_day} changes a day",
+        "ru": "Менять имя, теги и папку {objects}: до {changes_per_day} правок в сутки"
+      },
+      "danger": {
+        "base": "sens",
+        "combos": [
+          "K2"
+        ]
+      },
+      "fields": {
+        "base": "public"
+      },
+      "limits": {
+        "changes_per_day": {
+          "default": 0,
+          "max": 1000
+        }
+      },
+      "objects": {
+        "allowed": [
+          "subject",
+          "own",
+          "segment",
+          "all"
+        ],
+        "default": "subject"
+      },
+      "phase": "1",
+      "resource": "user",
+      "review": {
+        "manual_if": {
+          "objects": [
+            "all"
+          ]
+        },
+        "registry": "auto"
+      },
+      "since": "3.0",
+      "tiers": [
+        "core",
+        "official",
+        "verified",
+        "community",
+        "local"
+      ],
+      "title": {
+        "en": "Subscriptions: name, tags, folder",
+        "ru": "Подписки: имя, теги, папка"
+      },
+      "v2": []
+    }
+  }
+}
