@@ -72,17 +72,10 @@ func (o Origin) OpenRoot(s Signed, key ed25519.PublicKey, now time.Time) (Root, 
 	if err := decode(RootFile, s.Body, docMax, &r); err != nil {
 		return Root{}, err
 	}
-	if err := firstFlaw(o.checkRoot(r), checkTermOf(r.Expires, o.term, now)).of(RootFile); err != nil {
+	if err := firstFlaw(o.checkRoot(r), checkExpires(r.Expires, o.term, now)).of(RootFile); err != nil {
 		return Root{}, err
 	}
 	return r, nil
-}
-
-func checkTermOf(expires string, term time.Duration, now time.Time) *flaw {
-	if f := checkTime("/expires", expires); f != nil {
-		return f
-	}
-	return checkTerm(expires, term, now)
 }
 
 // CheckCurrent refuses a root that is out of date.
@@ -100,7 +93,6 @@ func (o Origin) checkRoot(r Root) *flaw {
 	return firstFlaw(
 		need(r.Format == format, "/format", "want 3"),
 		checkSeq("/seq", r.Seq),
-		checkTime("/expires", r.Expires),
 		need(o.catalog || r.TimestampKeys == nil, "/timestamp_keys", "the catalog's alone"),
 		need(!o.catalog || len(r.TimestampKeys) >= 1 && len(r.TimestampKeys) <= 4, "/timestamp_keys", "want 1 to 4 keys"),
 		checkEach("/timestamp_keys", r.TimestampKeys, func(key string) *flaw { return checkKey("", key) }),
@@ -163,11 +155,6 @@ func CheckTimestampKeys(keys []string) error {
 		checkEach("", keys, func(key string) *flaw { return checkKey("", key) }),
 		checkUnique("", keys, func(key string) string { return key }),
 	).of("timestamp_keys")
-}
-
-// revokes says whether the root revokes the key of a fingerprint.
-func (r Root) revokes(fp string) bool {
-	return slices.ContainsFunc(r.RevokedKeys, func(k RevokedKey) bool { return k.FP == fp })
 }
 
 // parseKeys reads keys CheckTimestampKeys or checkRoot has passed.
