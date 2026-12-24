@@ -8,12 +8,14 @@ import (
 	"encoding/json"
 	"encoding/pem"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/getmikan/marketplace/addons/internal/github"
 	"github.com/getmikan/marketplace/addons/internal/trustdoc"
 )
 
@@ -49,6 +51,7 @@ type world struct {
 	env     map[string]string
 	changed []string
 	bases   []string // what the changes were asked since
+	github  func(token string) *github.Client
 }
 
 // newWorld is a marketplace with an adapter and the bot, that has published nothing.
@@ -104,13 +107,16 @@ func (w *world) bot(version, commit string) {
 // run runs a command and gives what it printed.
 func (w *world) run(args ...string) (string, error) {
 	var out bytes.Buffer
-	c := command{now: func() time.Time { return w.now }, env: func(name string) string { return w.env[name] }, in: strings.NewReader(""), out: &out,
+	err := w.command(&out).run(args)
+	return out.String(), err
+}
+
+func (w *world) command(out io.Writer) command {
+	return command{now: func() time.Time { return w.now }, env: func(name string) string { return w.env[name] }, in: strings.NewReader(""), out: out,
 		changed: func(_, base string) ([]string, error) {
 			w.bases = append(w.bases, base)
 			return w.changed, nil
-		}}
-	err := c.run(args)
-	return out.String(), err
+		}, github: w.github}
 }
 
 func (w *world) plan(more ...string) (plan, error) {

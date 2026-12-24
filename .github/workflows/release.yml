@@ -128,7 +128,7 @@ jobs:
           go test -count=1 ./...
           go build -o "$RUNNER_TEMP/catalog" ./cmd/catalog
       - if: ${{ !inputs.dry_run }}
-        name: Plan from the last release
+        name: Check the addons and plan from the last release
         env:
           GH_TOKEN: ${{ github.token }}
           BASE: ${{ needs.test.outputs.base }}
@@ -136,14 +136,18 @@ jobs:
         run: |
           mkdir previous
           gh release download "$BASE" --repo "$GITHUB_REPOSITORY" --dir previous --pattern 'index.*' --pattern 'addon.*' --pattern 'publisher.*' --pattern 'manifest.*'
+          "$RUNNER_TEMP/catalog" check -dir addons -previous previous >> "$GITHUB_STEP_SUMMARY"
           args=()
           if [ "$FIRST" = true ]; then args+=(-first); fi
           "$RUNNER_TEMP/catalog" plan -dir addons -previous previous -base "$BASE" -out plan.json "${args[@]}"
       - if: ${{ inputs.dry_run }}
-        name: Plan a first release
+        name: Check the addons and plan a first release
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           mkdir previous
           bash .github/scripts/dry-run-tree.sh "$RUNNER_TEMP/catalog" "$RUNNER_TEMP/keys"
+          "$RUNNER_TEMP/catalog" check -dir addons -previous previous >> "$GITHUB_STEP_SUMMARY"
           "$RUNNER_TEMP/catalog" plan -dir addons -previous previous -out plan.json -first
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

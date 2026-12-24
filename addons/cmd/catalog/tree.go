@@ -12,6 +12,7 @@ import (
 	"github.com/Miroshka000/mikan/sdk/addon-go/addontrust"
 	"github.com/Miroshka000/mikan/sdk/addon-go/manifest"
 
+	"github.com/getmikan/marketplace/addons/internal/official"
 	"github.com/getmikan/marketplace/addons/internal/trustdoc"
 	"github.com/getmikan/marketplace/addons/spec"
 )
@@ -27,7 +28,7 @@ const (
 // The repositories addons are built from: this one, and mikan for what source.json names a commit of.
 const (
 	marketplaceRepo = "github.com/getmikan/marketplace"
-	mikanRepo       = "github.com/Miroshka000/mikan"
+	mikanRepo       = official.BotRepo
 )
 
 const smallFileMax = 64 << 10

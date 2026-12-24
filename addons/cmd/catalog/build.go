@@ -9,6 +9,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/getmikan/marketplace/addons/internal/official"
 	"github.com/getmikan/marketplace/addons/internal/trustdoc"
 )
 
@@ -103,6 +104,11 @@ func (c command) makeRelease(t tree, p plan, previous string, s signers, ds dige
 	files, err := trustdoc.Catalog.Publish(d, root.Seq, s.catalog, c.now())
 	if err != nil {
 		return nil, floor{}, err
+	}
+	if doc, ok := files[trustdoc.AddonFile(official.BotRef)]; ok {
+		if reasons := official.CheckAutoInstall(doc); len(reasons) > 0 {
+			return nil, floor{}, refusal(official.BotRef, reasons)
+		}
 	}
 	root.SHA256 = trustdoc.SHA256(files[trustdoc.RootFile])
 	return files, root, nil

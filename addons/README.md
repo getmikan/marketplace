@@ -68,6 +68,26 @@ cannot bring back an old catalog. `catalog build` prints the line for each root 
 here by a pull request once the release is out. Until that is done after the first release, no
 other can be planned.
 
+### What an official addon may be
+
+`catalog check` holds every addon to mikan's contract before an image of it is built. CI runs it on
+every push, and on a pull request into main it also prints, in the summary of the job `plan-v3`,
+the permissions and hosts a version asks for that the last one did not.
+
+- **A payment adapter** asks for nothing but `payment.provider`: a form, secrets it only names, and
+  the hosts of its provider. Its manifest is the sample `internal/official/samples/<id>.json` in all
+  but the version and the texts, so to add a host change the sample too, in the same pull request.
+  The settings and secrets of its v1 (`samples/v1`) stay under their names, and a new required one
+  needs a new major.
+- **The bot** passes every check of the list `ci` in `spec/official/telegram.json`. It is built from
+  a commit of mikan's dev or main whose check `telegrambot` is green; the check asks GitHub about
+  that, except for a version that is published. A check added to the list fails the run until
+  `internal/official` knows it.
+
+```sh
+go run ./cmd/catalog check -offline   # all but the questions to GitHub
+```
+
 ## The registry of community addons
 
 `cmd/registry` keeps the registry of protocol v3, `v3/` of

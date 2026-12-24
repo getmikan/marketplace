@@ -1,0 +1,4 @@
+# testdata/addons-v3/payments of mikan: <id>.json is manifests/<id>.json, v1/<id>.json is
+# v1-info/<id>.json, what the adapter of protocol 1 said of itself. An adapter that is to ask for
+# more changes its file here, in the same pull request, for the reviewer to see.
+commit 0c762939c870ae99437509e43e35a758c5f3a96b

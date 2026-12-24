@@ -4,6 +4,9 @@
 //	catalog plan -previous DIR -base TAG -out plan.json [-first]
 //	    says what images to build and whether a release is due: DIR has the files of the last
 //	    release, whose Git tag is TAG. Until v3 is published it plans nothing without -first
+//	GH_TOKEN=… catalog check [-previous DIR | -offline]
+//	    holds the addons to what mikan's contract lets each be, asks GitHub about the commit of the
+//	    bot, and prints what a new version asks for that the last release did not
 //	MARKETPLACE_CATALOG_KEY=… MARKETPLACE_PUBLISHER_KEY=… catalog build \
 //	    -plan plan.json -previous DIR -digest yookassa=sha256:… -commit SHA -out dist
 //	    signs the manifests of the new versions and the root over them, and prints the line of
@@ -32,6 +35,7 @@ import (
 
 	"github.com/Miroshka000/mikan/sdk/addon-go/addontrust"
 
+	"github.com/getmikan/marketplace/addons/internal/github"
 	"github.com/getmikan/marketplace/addons/internal/trustdoc"
 )
 
@@ -42,6 +46,9 @@ const (
 	timestampSecret = "MARKETPLACE_TIMESTAMP_KEY"
 )
 
+// tokenSecret is the workflow's token, for reading GitHub.
+const tokenSecret = "GH_TOKEN"
+
 // command is a run of the program, with what it takes from outside.
 type command struct {
 	now func() time.Time
@@ -50,10 +57,12 @@ type command struct {
 	out io.Writer
 	// changed gives the files under root that differ between base, a tag or a commit, and HEAD.
 	changed func(root, base string) ([]string, error)
+	github  func(token string) *github.Client
 }
 
 func main() {
-	c := command{now: time.Now, env: os.Getenv, in: os.Stdin, out: os.Stdout, changed: gitChanged}
+	c := command{now: time.Now, env: os.Getenv, in: os.Stdin, out: os.Stdout, changed: gitChanged,
+		github: func(token string) *github.Client { return github.New(token, "") }}
 	if err := c.run(os.Args[1:]); err != nil {
 		fmt.Fprintln(os.Stderr, "catalog:", err)
 		os.Exit(1)
@@ -62,11 +71,13 @@ func main() {
 
 func (c command) run(args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: catalog plan|build|copy|timestamp|verify|fingerprint …")
+		return errors.New("usage: catalog plan|check|build|copy|timestamp|verify|fingerprint …")
 	}
 	switch args[0] {
 	case "plan":
 		return c.plan(args[1:])
+	case "check":
+		return c.check(args[1:])
 	case "build":
 		return c.build(args[1:])
 	case "copy":
