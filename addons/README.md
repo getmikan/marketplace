@@ -44,3 +44,11 @@ $env:MIKAN_LIVE_FILE = 'C:\path\yookassa.json'; go test ./payments/yookassa -run
 
 The test prints the host of the page of payment and neither keys nor addresses. For cryptobot and
 rollypay the workflow `live` does the same with the test keys of the environment `payments-live`.
+
+## Fakes of the payment providers
+
+`cmd/fakeproviders` answers for all six providers on a stand: at the names of their APIs, by SNI,
+with a certificate of the stand. Its control port pays, cancels and refunds invoices, sends the
+notifications, true and forged, and takes a provider down; `go doc ./cmd/fakeproviders` lists the
+calls. Its answers come from the goldens, not from the providers: a new method is right only after
+`TestLive` says so. The image is for stands, nothing publishes it.
