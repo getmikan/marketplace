@@ -1,6 +1,4 @@
-# mikan has no tag addon-spec-3.0-rc.1 yet: the files are the asset of a commit of its dev.
-# One name is ahead of it: official/telegram.json names the bot's image tool-telegram, the
-# package that is public already, and mikan's telegram.yaml follows before the tag. The first
-# `go run ./cmd/specasset -tag` writes every file and this one anew.
-commit 0c762939c870ae99437509e43e35a758c5f3a96b
-sha256 a705ea0e8d9d46eccc67fd8281a9a770a2217c79cfdbe64c89bf94a8c2fcf952
+# mikan has no tag addon-spec-3.0-rc.1 yet: the files are the asset of a commit of mikan. The
+# first `go run ./cmd/specasset -tag` writes every file and this one anew.
+commit 379b001774c8ded081a9b4f26c5d4aed01857b5e
+sha256 aca6efbb3ca2973f70c5c93e805507ad0ecccb42a472d5818347b7832446c8d6
