@@ -290,19 +290,12 @@ jobs:
             *": not found"* | *"manifest unknown"* | *"name unknown"*) ;;
             *) echo "$found"; exit 1 ;;
           esac
-      # The question the host asks of an image, under the same limits, before the image has a tag.
-      # What is pushed after it comes from the layers this builder has made here.
+      # The question the host asks of an image, before the image has a tag.
       - name: Build and ask the image what it is
         env:
           DIR: addons/${{ matrix.addon.dir }}
           DOCKERFILE: addons/${{ matrix.addon.dockerfile }}
-        run: |
-          want="$(jq -cS '{ref, version, addon_api: .engines["addon-api"]}' "$DIR/mikan.addon.json")"
-          for arch in amd64 arm64; do
-            docker buildx build --platform "linux/$arch" --build-arg "ADAPTER=$ID" --file "$DOCKERFILE" --provenance=false --load --tag "self-check:$arch" addons
-            got="$(docker run --rm --pull never --network none --read-only --platform "linux/$arch" "self-check:$arch" --mikan-self-check | jq -cS .)"
-            if [ "$got" != "$want" ]; then echo "::error::the image for $arch says it is $got, and the manifest $want"; exit 1; fi
-          done
+        run: bash .github/scripts/self-check.sh "$ID" "$DIR" "$DOCKERFILE"
       - if: ${{ !inputs.dry_run }}
         id: push
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2

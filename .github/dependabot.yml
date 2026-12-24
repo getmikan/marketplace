@@ -9,8 +9,10 @@
 # raise the version in each of their adapter.json files, or the release plan (cmd/index
 # plan) refuses the catalog; the pull request's plan check (ci.yml) fails until then. The
 # telegram tool's version is the mikan release it builds, so its base images move with the
-# next release of the bot, in a pull request of their own. The adapters of addons/payments
-# have one Dockerfile: with it goes the version in each of their mikan.addon.json files.
+# next release of the bot, in a pull request of their own; so do those of the bot in
+# addons/tools/telegram, whose version is in mikan's manifest of it. The adapters of
+# addons/payments have one Dockerfile: with it goes the version in each of their
+# mikan.addon.json files.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -37,7 +39,7 @@ updates:
       payments:
         patterns: ["*"]
   - package-ecosystem: docker
-    directories: ["/tools/*"]
+    directories: ["/tools/*", "/addons/tools/*"]
     schedule:
       interval: weekly
     cooldown:

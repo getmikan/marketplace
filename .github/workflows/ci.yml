@@ -46,7 +46,7 @@ jobs:
   addons:
     runs-on: ubuntu-24.04
     outputs:
-      payments: ${{ steps.payments.outputs.adapters }}
+      addons: ${{ steps.list.outputs.addons }}
     defaults:
       run:
         working-directory: addons
@@ -83,11 +83,13 @@ jobs:
           cp -R . "$RUNNER_TEMP/addons"
           cd "$RUNNER_TEMP/addons"
           go build ./...
-      # The payment adapters by their directories, for the job addons-image: [] without any.
-      - id: payments
+      # The addons by their directories, for the job addons-image: [] without any. The adapters have
+      # one Dockerfile, a tool has its own, as in catalog plan.
+      - id: list
         run: |
-          adapters="$(find payments -mindepth 2 -maxdepth 2 -name mikan.addon.json | cut -d/ -f2 | sort | jq -Rnc '[inputs]')"
-          echo "adapters=$adapters" >> "$GITHUB_OUTPUT"
+          addons="$(find payments tools -mindepth 2 -maxdepth 2 -name mikan.addon.json | sort | jq -Rnc '
+            [inputs | split("/") | {id: .[1], dir: "\(.[0])/\(.[1])", dockerfile: (if .[0] == "payments" then "payments/Dockerfile" else "\(.[0])/\(.[1])/Dockerfile" end)}]')"
+          echo "addons=$addons" >> "$GITHUB_OUTPUT"
 
   # The plan release.yml makes once the pull request is merged, from the last signed catalog:
   # a changed image input at its old version, a new base image from dependabot among them,
@@ -193,16 +195,17 @@ jobs:
           cache-from: type=gha,scope=${{ matrix.adapter.id }}
           cache-to: type=gha,mode=max,scope=${{ matrix.adapter.id }}
 
-  # The images of the payment adapters of protocol v3, all by one Dockerfile and from addons/ alone.
+  # The images of the addons of protocol v3, all from addons/ alone. The bot's is made of the commit
+  # of mikan in its source.json, which plan-v3 asks GitHub about.
   # A matrix of nothing fails a run, hence the condition.
   addons-image:
     needs: addons
-    if: needs.addons.outputs.payments != '[]'
+    if: needs.addons.outputs.addons != '[]'
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
-        adapter: ${{ fromJSON(needs.addons.outputs.payments) }}
+        addon: ${{ fromJSON(needs.addons.outputs.addons) }}
     env:
       DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
     steps:
@@ -230,9 +233,15 @@ jobs:
           DOCKER_BUILD_RECORD_UPLOAD: false
         with:
           context: addons
-          file: addons/payments/Dockerfile
+          file: addons/${{ matrix.addon.dockerfile }}
           platforms: linux/amd64,linux/arm64
-          build-args: ADAPTER=${{ matrix.adapter }}
+          build-args: ADAPTER=${{ matrix.addon.id }}
           push: false
-          cache-from: type=gha,scope=addons-${{ matrix.adapter }}
-          cache-to: type=gha,mode=max,scope=addons-${{ matrix.adapter }}
+          cache-from: type=gha,scope=addons-${{ matrix.addon.id }}
+          cache-to: type=gha,mode=max,scope=addons-${{ matrix.addon.id }}
+      - name: Ask the image what it is
+        env:
+          ID: ${{ matrix.addon.id }}
+          DIR: addons/${{ matrix.addon.dir }}
+          DOCKERFILE: addons/${{ matrix.addon.dockerfile }}
+        run: bash .github/scripts/self-check.sh "$ID" "$DIR" "$DOCKERFILE"

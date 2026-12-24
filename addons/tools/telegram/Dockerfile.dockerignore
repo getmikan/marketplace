@@ -1,0 +1,4 @@
+# Only what the image is made of: the code of the bot comes from mikan.
+*
+!tools/telegram/mikan.addon.json
+!tools/telegram/source.json
