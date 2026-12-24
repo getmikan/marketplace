@@ -1,0 +1,27 @@
+{
+  "name": "invoice_other_currency",
+  "op": "invoice",
+  "settings": {
+    "shop_id": "LXZv3R7Q8B"
+  },
+  "secrets": {
+    "api_token": "72|golden-cardlink-token-for-tests"
+  },
+  "body": {
+    "amount": 19900,
+    "currency": "GBP",
+    "description": "VPN · Месяц",
+    "idempotency_key": "mikan-4217",
+    "payment_id": 4217,
+    "return_url": "https://panel.example.com/tg",
+    "webhook_url": "https://panel.example.com/s9Hj/pay/addon/cardlink/tok"
+  },
+  "provider": [],
+  "v1": {
+    "status": 400,
+    "body": {
+      "code": "bad_request",
+      "message": "currency \"GBP\" is not supported"
+    }
+  }
+}

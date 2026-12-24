@@ -1,0 +1,36 @@
+{
+  "name": "check_http_502",
+  "op": "check",
+  "settings": {},
+  "secrets": {
+    "api_key": "rpk_live_abc123def456",
+    "signing_secret": "whsec_signing_secret_value"
+  },
+  "body": {},
+  "provider": [
+    {
+      "method": "GET",
+      "url": "https://rollypay.io/api/v1/terminals",
+      "headers": {
+        "X-Api-Key": "rpk_live_abc123def456"
+      },
+      "answer": {
+        "status": 502,
+        "headers": {
+          "Content-Type": "text/html"
+        },
+        "body": "<html>Bad Gateway</html>"
+      }
+    }
+  ],
+  "ignore": [
+    "X-Nonce"
+  ],
+  "v1": {
+    "status": 502,
+    "body": {
+      "code": "provider_unavailable",
+      "message": "RollyPay answered HTTP 502"
+    }
+  }
+}

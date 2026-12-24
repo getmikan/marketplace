@@ -1,0 +1,21 @@
+{
+  "name": "status_bad_id",
+  "op": "status",
+  "settings": {
+    "shop_id": "LXZv3R7Q8B"
+  },
+  "secrets": {
+    "api_token": "72|golden-cardlink-token-for-tests"
+  },
+  "body": {
+    "external_id": "../etc"
+  },
+  "provider": [],
+  "v1": {
+    "status": 400,
+    "body": {
+      "code": "bad_request",
+      "message": "external_id is not a Cardlink bill id"
+    }
+  }
+}

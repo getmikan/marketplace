@@ -1,0 +1,35 @@
+{
+  "name": "check_http_429",
+  "op": "check",
+  "settings": {
+    "shop_id": "LXZv3R7Q8B"
+  },
+  "secrets": {
+    "api_token": "72|golden-cardlink-token-for-tests"
+  },
+  "body": {},
+  "provider": [
+    {
+      "method": "GET",
+      "url": "https://cardlink.link/api/v1/merchant/balance",
+      "headers": {
+        "Accept": "application/json",
+        "Authorization": "Bearer 72|golden-cardlink-token-for-tests"
+      },
+      "answer": {
+        "status": 429,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": "{\"message\":\"Too Many Attempts.\"}"
+      }
+    }
+  ],
+  "v1": {
+    "status": 502,
+    "body": {
+      "code": "provider_unavailable",
+      "message": "Cardlink answered HTTP 429"
+    }
+  }
+}

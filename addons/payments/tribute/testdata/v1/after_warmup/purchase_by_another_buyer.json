@@ -1,0 +1,89 @@
+[
+  {
+    "name": "after_warmup/purchase_by_another_buyer_1",
+    "op": "invoice",
+    "settings": {},
+    "secrets": {
+      "api_key": "trb_KEY-for-tests_7f3a9c"
+    },
+    "body": {
+      "amount": 19900,
+      "currency": "RUB",
+      "description": "VPN · Месяц",
+      "idempotency_key": "mikan-4217",
+      "payment_id": 4217,
+      "return_url": "https://t.me/mikan_bot",
+      "tg_id": 7012345678,
+      "webhook_url": "https://panel.example.com/s9Hj/pay/addon/tribute/tok"
+    },
+    "provider": [
+      {
+        "method": "GET",
+        "url": "https://tribute.tg/api/v1/products?page=1&size=100&type=digital",
+        "headers": {
+          "Accept": "application/json",
+          "Api-Key": "trb_KEY-for-tests_7f3a9c"
+        },
+        "answer": {
+          "status": 200,
+          "headers": {
+            "Content-Type": "application/json"
+          },
+          "body": "{\"meta\":{\"total\":8},\"rows\":[{\"id\":11,\"type\":\"digital\",\"amount\":19900,\"currency\":\"RUB\",\"status\":\"approved\",\"link\":\"https://t.me/tribute/app?startapp=p11\",\"webLink\":\"https://web.tribute.tg/p/11\"},{\"id\":12,\"type\":\"digital\",\"amount\":19900,\"currency\":\"rub\",\"status\":\"approved\",\"link\":\"https://t.me/tribute/app?startapp=p12\",\"webLink\":\"https://web.tribute.tg/p/12\"},{\"id\":13,\"type\":\"digital\",\"amount\":49900,\"currency\":\"RUB\",\"status\":\"approved\",\"link\":\"https://t.me/tribute/app?startapp=p13\",\"webLink\":\"https://web.tribute.tg/p/13\"},{\"id\":14,\"type\":\"digital\",\"amount\":9900,\"currency\":\"RUB\",\"status\":\"pending\",\"link\":\"https://t.me/tribute/app?startapp=p14\",\"webLink\":\"https://web.tribute.tg/p/14\"},{\"id\":15,\"type\":\"digital\",\"amount\":29900,\"currency\":\"RUB\",\"status\":\"rejected\",\"link\":\"https://t.me/tribute/app?startapp=p15\",\"webLink\":\"https://web.tribute.tg/p/15\"},{\"id\":16,\"type\":\"physical\",\"amount\":29900,\"currency\":\"RUB\",\"status\":\"approved\",\"link\":\"https://t.me/tribute/app?startapp=p16\",\"webLink\":\"\"},{\"id\":17,\"type\":\"digital\",\"amount\":59900,\"currency\":\"RUB\",\"status\":\"approved\",\"link\":\"\",\"webLink\":\"https://web.tribute.tg/p/17\"},{\"id\":18,\"type\":\"digital\",\"amount\":500,\"currency\":\"USD\",\"status\":\"approved\",\"link\":\"https://t.me/tribute/app?startapp=p18\",\"webLink\":\"https://web.tribute.tg/p/18\"}]}"
+        }
+      }
+    ],
+    "v1": {
+      "status": 200,
+      "body": {
+        "external_id": "11.7012345678.4217",
+        "pay_url": "https://t.me/tribute/app?startapp=p11"
+      }
+    }
+  },
+  {
+    "name": "after_warmup/purchase_by_another_buyer_2",
+    "op": "webhook",
+    "settings": {},
+    "secrets": {
+      "api_key": "trb_KEY-for-tests_7f3a9c"
+    },
+    "body": {
+      "body": "eyJuYW1lIjoibmV3X2RpZ2l0YWxfcHJvZHVjdCIsImNyZWF0ZWRfYXQiOiIyMDI2LTEyLTEzVDEwOjAwOjAxLjMzMjQ2WiIsInNlbnRfYXQiOiIyMDI2LTEyLTEzVDEwOjAwOjAxLjU0MjI3OTQ0OFoiLCJwYXlsb2FkIjp7InByb2R1Y3RfaWQiOjExLCJwcm9kdWN0X25hbWUiOiJWUE4gwrcg0JzQtdGB0Y/RhiIsImFtb3VudCI6MTk5MDAsImN1cnJlbmN5IjoicnViIiwicHVyY2hhc2VfaWQiOjc4OTAyLCJ0cmFuc2FjdGlvbl9pZCI6MjM0NTY3LCJwdXJjaGFzZV9jcmVhdGVkX2F0IjoiMjAyNi0xMi0xM1QxMDowMDowMS4zMzI0NloiLCJ1c2VyX2lkIjozMSwidHJiX3VzZXJfaWQiOiJ0cmItMzEiLCJ0ZWxlZ3JhbV91c2VyX2lkIjo1NTUsInRlbGVncmFtX3VzZXJuYW1lIjoiYnV5ZXIifX0=",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ],
+        "Trbt-Signature": [
+          "3941c200c46d88efde3bdcaef98c5c95de69b3cb162cf74236b9fc76423028ec"
+        ]
+      },
+      "remote_ip": "203.0.113.7"
+    },
+    "provider": [],
+    "v1": {
+      "status": 200,
+      "body": {}
+    }
+  },
+  {
+    "name": "after_warmup/purchase_by_another_buyer_3",
+    "op": "status",
+    "settings": {},
+    "secrets": {
+      "api_key": "trb_KEY-for-tests_7f3a9c"
+    },
+    "body": {
+      "external_id": "11.7012345678.4217"
+    },
+    "provider": [],
+    "v1": {
+      "status": 200,
+      "body": {
+        "status": "pending",
+        "amount": 19900,
+        "currency": "RUB"
+      }
+    }
+  }
+]

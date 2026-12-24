@@ -1,0 +1,45 @@
+{
+  "name": "invoice_invalid_no_return_url",
+  "op": "invoice",
+  "settings": {
+    "shop_id": "LXZv3R7Q8B"
+  },
+  "secrets": {
+    "api_token": "72|golden-cardlink-token-for-tests"
+  },
+  "body": {
+    "amount": 19900,
+    "currency": "RUB",
+    "description": "VPN · Месяц",
+    "idempotency_key": "mikan-4217",
+    "payment_id": 4217,
+    "return_url": "",
+    "webhook_url": "https://panel.example.com/s9Hj/pay/addon/cardlink/tok"
+  },
+  "provider": [
+    {
+      "method": "POST",
+      "url": "https://cardlink.link/api/v1/bill/create",
+      "headers": {
+        "Accept": "application/json",
+        "Authorization": "Bearer 72|golden-cardlink-token-for-tests",
+        "Content-Type": "application/x-www-form-urlencoded"
+      },
+      "body": "amount=199.00&currency_in=RUB&description=VPN+%C2%B7+%D0%9C%D0%B5%D1%81%D1%8F%D1%86&order_id=mikan-4217&shop_id=LXZv3R7Q8B&ttl=86400&type=normal",
+      "answer": {
+        "status": 422,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": "{\"message\":\"The success url must match the shop's domain.\",\"errors\":{\"success_url\":[\"in words\"]}}"
+      }
+    }
+  ],
+  "v1": {
+    "status": 422,
+    "body": {
+      "code": "cardlink_http_422",
+      "message": "Cardlink refused the request as invalid (HTTP 422)"
+    }
+  }
+}

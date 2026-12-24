@@ -1,0 +1,27 @@
+{
+  "name": "invoice_other_currency",
+  "op": "invoice",
+  "settings": {
+    "merchant_id": "1a021d91-9b26-4762-b303-5d4aac74e921"
+  },
+  "secrets": {
+    "secret": "platega-secret-value"
+  },
+  "body": {
+    "amount": 19900,
+    "currency": "USD",
+    "description": "VPN · Месяц",
+    "idempotency_key": "mikan-4217",
+    "payment_id": 4217,
+    "return_url": "https://panel.example.com/tg",
+    "webhook_url": "https://panel.example.com/s9Hj/pay/addon/platega/tok"
+  },
+  "provider": [],
+  "v1": {
+    "status": 400,
+    "body": {
+      "code": "bad_request",
+      "message": "currency \"USD\" is not supported"
+    }
+  }
+}

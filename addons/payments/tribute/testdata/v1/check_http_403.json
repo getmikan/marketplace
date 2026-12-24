@@ -1,0 +1,33 @@
+{
+  "name": "check_http_403",
+  "op": "check",
+  "settings": {},
+  "secrets": {
+    "api_key": "trb_KEY-for-tests_7f3a9c"
+  },
+  "body": {},
+  "provider": [
+    {
+      "method": "GET",
+      "url": "https://tribute.tg/api/v1/products?page=1&size=100&type=digital",
+      "headers": {
+        "Accept": "application/json",
+        "Api-Key": "trb_KEY-for-tests_7f3a9c"
+      },
+      "answer": {
+        "status": 403,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": "{\"error\":\"error_not_permitted\",\"message\":\"in words\"}"
+      }
+    }
+  ],
+  "v1": {
+    "status": 422,
+    "body": {
+      "code": "tribute_not_permitted",
+      "message": "Tribute refused the request (HTTP 403, not_permitted)"
+    }
+  }
+}
