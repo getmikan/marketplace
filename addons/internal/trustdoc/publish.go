@@ -24,7 +24,12 @@ type Draft struct {
 }
 
 // Put adds the manifest of a version.
-func (d *Draft) Put(s Signed) { d.Manifests.put(VersionFile(SHA256(s.Body)), s) }
+func (d *Draft) Put(s Signed) {
+	if d.Manifests == nil {
+		d.Manifests = Files{}
+	}
+	d.Manifests.put(VersionFile(SHA256(s.Body)), s)
+}
 
 // Publish makes the files of a release: the docs, the root over them, which key signs and which
 // holds for as long as the origin lets it from now, and the manifests. One Draft gives the same

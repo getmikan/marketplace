@@ -40,7 +40,12 @@ type Error struct {
 	reason error // for the journal, and for the admin when there is no Text
 }
 
-func (e *Error) Error() string { return e.Code + ": " + e.reason.Error() }
+func (e *Error) Error() string {
+	if e.reason == nil { // an Error an adapter wrote out itself
+		return e.Code
+	}
+	return e.Code + ": " + e.reason.Error()
+}
 
 func (e *Error) Unwrap() error { return e.reason }
 

@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/Miroshka000/mikan/sdk/addon-go/manifest"
 	"github.com/Miroshka000/mikan/sdk/addon-go/settings"
@@ -36,7 +37,7 @@ func (s *service) check(ctx context.Context, c *Call, _ []byte) (any, error) {
 	if refused.Retry || refused.Code == CodeMisconfigured {
 		return nil, refused
 	}
-	c.Log.Warn("the settings are refused", "code", refused.Code, "field", refused.Field, "reason", refused.reason)
+	c.Log.Warn("the settings are refused", "field", refused.Field, "reason", refused)
 	return checkResult{Problems: []settings.Problem{problemOf(refused)}}, nil
 }
 
@@ -53,7 +54,7 @@ func problemOf(refused *Error) settings.Problem {
 	case refused.Code == CodeBadCredentials:
 		text = credentialsText
 	default:
-		text = manifest.Text{"en": refused.reason.Error()}
+		text = manifest.Text{"en": strings.TrimPrefix(refused.Error(), refused.Code+": ")}
 	}
 	message := map[string]string{}
 	for lang, line := range text {

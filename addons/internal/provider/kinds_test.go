@@ -163,6 +163,7 @@ func TestCheck(t *testing.T) {
 		{provider.BadCredentials("HTTP 401").At("key", map[string]string{"en": "Take the key of the shop"}),
 			`{"ok":false,"problems":[{"field":"key","code":"bad_credentials","message":{"en":"Take the key of the shop"}}]}`},
 		{provider.BadSettings("shop", "the shop is closed"), `{"ok":false,"problems":[{"field":"shop","code":"bad_settings","message":{"en":"the shop is closed"}}]}`},
+		{&provider.Error{Code: "example_closed"}, `{"ok":false,"problems":[{"field":"","code":"example_closed","message":{"en":"example_closed"}}]}`},
 		{provider.ProviderUnavailable("HTTP 502"), "provider_unavailable retry=true"},
 		{errors.New("the connection broke"), "provider_unavailable retry=true"},
 	} {

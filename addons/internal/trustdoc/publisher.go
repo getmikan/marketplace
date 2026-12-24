@@ -123,43 +123,46 @@ func (p Publisher) checkChain(now time.Time) error {
 	if len(p.Rotations) > rotationsMax {
 		return fmt.Errorf("the publisher %s has over %d rotations", p.NS, rotationsMax)
 	}
-	met := map[string]bool{}
-	var seq int64
-	before := ""
+	left := map[string]bool{} // the keys so far, by fingerprint
+	var last RotateDoc
 	for i, r := range p.Rotations {
-		s, err := r.signed()
+		d, err := r.after(last, now)
 		if err != nil {
 			return fmt.Errorf("rotation %d of %s: %w", i, p.NS, err)
 		}
-		d, err := ReadRotation(s.Body, now)
-		if err != nil {
-			return fmt.Errorf("rotation %d of %s: %w", i, p.NS, err)
-		}
-		if i == 0 {
-			met[d.OldFP] = true
-		}
+		left[d.OldFP] = true
 		switch {
 		case d.NS != p.NS:
 			return fmt.Errorf("rotation %d of %s: it is of %s", i, p.NS, d.NS)
-		case d.Seq <= seq:
-			return fmt.Errorf("rotation %d of %s: seq %d after %d", i, p.NS, d.Seq, seq)
-		case i > 0 && d.OldFP != fingerprintOf(before):
-			return fmt.Errorf("rotation %d of %s: it begins with another key than the one before it ends with", i, p.NS)
-		case met[fingerprintOf(d.NewKey)]:
+		case left[fingerprintOf(d.NewKey)]:
 			return fmt.Errorf("rotation %d of %s: it goes back to a key the publisher left", i, p.NS)
 		}
-		if i > 0 {
-			if _, err := s.verify(addontrust.ContextPublisherRotate, parseKeys([]string{before})...); err != nil {
-				return fmt.Errorf("rotation %d of %s: %w", i, p.NS, err)
-			}
-		}
-		met[fingerprintOf(d.NewKey)] = true
-		seq, before = d.Seq, d.NewKey
+		last = d
 	}
-	if len(p.Rotations) > 0 && before != p.Key {
+	if len(p.Rotations) > 0 && last.NewKey != p.Key {
 		return fmt.Errorf("the rotations of %s end at another key than his", p.NS)
 	}
 	return nil
+}
+
+// after reads the rotation that follows last, which has no key when this is the first.
+func (r Rotation) after(last RotateDoc, now time.Time) (RotateDoc, error) {
+	s, err := r.signed()
+	if err != nil {
+		return RotateDoc{}, err
+	}
+	d, err := ReadRotation(s.Body, now)
+	if err != nil || last.NewKey == "" {
+		return d, err
+	}
+	switch {
+	case d.Seq <= last.Seq:
+		return d, fmt.Errorf("seq %d after %d", d.Seq, last.Seq)
+	case d.OldFP != fingerprintOf(last.NewKey):
+		return d, errors.New("it begins with another key than the one before it ends with")
+	}
+	_, err = s.verify(addontrust.ContextPublisherRotate, parseKeys([]string{last.NewKey})...)
+	return d, err
 }
 
 func (r Rotation) signed() (Signed, error) {

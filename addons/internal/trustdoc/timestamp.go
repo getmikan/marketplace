@@ -68,7 +68,7 @@ func (t Timestamp) check(now time.Time) *flaw {
 		need(t.Format == format, "/format", "want 3"),
 		checkSeq("/seq", t.Seq),
 		need(!time.Unix(t.Seq, 0).After(now.Add(clockSkew)), "/seq", "it is a time ahead of now"),
-		checkTermOf(t.Expires, timestampTerm, now),
+		checkExpires(t.Expires, timestampTerm, now),
 		checkNotEnded(t.Expires, now),
 		checkSeq("/index_seq", t.IndexSeq),
 		matches("/index_sha256", t.IndexSHA256, formHex),
