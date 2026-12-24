@@ -40,7 +40,11 @@ func adapterOf(h func(*addon.Ctx, *addon.Item) (any, error)) Run {
 	}
 }
 
+// yookassa is an installation with a shop and its key; provider nil answers everything with 200.
 func yookassa(t testing.TB, provider http.HandlerFunc) *Panel {
+	if provider == nil {
+		provider = func(http.ResponseWriter, *http.Request) {}
+	}
 	return New(t, Config{Manifest: manifestOf(t, "yookassa"), Settings: map[string]any{"shop_id": "500100"},
 		Secrets: map[string]string{"secret_key": shopKey}, Provider: Handler(provider)})
 }

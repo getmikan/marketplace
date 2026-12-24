@@ -1,0 +1,71 @@
+name: live
+
+# The adapters of addon protocol v3 against the providers themselves, by hand and from main alone:
+# the keys are checked, an invoice nobody pays is opened and its status asked. The run fails when the
+# page of payment is on a host the manifest does not have in checkout_hosts, and names the host.
+#
+# The keys are of a testnet and of a test terminal. They are secrets of the environment payments-live,
+# which lets in main alone, and go to the test in a file, never on a command line. An adapter whose
+# provider has no test keys is run on its owner's computer (addons/README.md).
+on:
+  workflow_dispatch:
+    inputs:
+      adapter:
+        description: The adapter to run
+        type: choice
+        options: [cryptobot, rollypay]
+        required: true
+      browser_checkout:
+        description: Open the invoice as an order from the website, to see the host of that page
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: live
+  cancel-in-progress: false
+
+jobs:
+  live:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment: payments-live
+    timeout-minutes: 10
+    env:
+      ADAPTER: ${{ inputs.adapter }}
+    defaults:
+      run:
+        working-directory: addons
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: addons/go.mod
+          cache: false
+      # Built before there is a file with the keys.
+      - run: go test -c -o "$RUNNER_TEMP/live.test" "./payments/$ADAPTER"
+      - name: write the file with the keys
+        env:
+          CRYPTOBOT_TESTNET_TOKEN: ${{ secrets.CRYPTOBOT_TESTNET_TOKEN }}
+          ROLLYPAY_API_KEY: ${{ secrets.ROLLYPAY_API_KEY }}
+          ROLLYPAY_SIGNING_SECRET: ${{ secrets.ROLLYPAY_SIGNING_SECRET }}
+          BROWSER_CHECKOUT: ${{ inputs.browser_checkout }}
+        run: |
+          umask 077
+          case "$ADAPTER" in
+            cryptobot) setup='{settings: {testnet: true}, secrets: {token: env.CRYPTOBOT_TESTNET_TOKEN}}' ;;
+            rollypay) setup='{settings: {test: true}, secrets: {api_key: env.ROLLYPAY_API_KEY, signing_secret: env.ROLLYPAY_SIGNING_SECRET}}' ;;
+          esac
+          jq -n "$setup"' + if env.BROWSER_CHECKOUT == "true" then {invoice: {browser_checkout: true}} else {} end' > "$RUNNER_TEMP/live.json"
+      - name: ask the provider
+        env:
+          MIKAN_LIVE_FILE: ${{ runner.temp }}/live.json
+        run: |
+          cd "payments/$ADAPTER"
+          "$RUNNER_TEMP/live.test" -test.run '^TestLive$' -test.v -test.timeout 5m
+      - if: always()
+        run: rm -f "$RUNNER_TEMP/live.json"
