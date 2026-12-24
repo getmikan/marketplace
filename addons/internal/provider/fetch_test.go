@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -109,15 +110,17 @@ func TestFetchesAtOnce(t *testing.T) {
 		deadline    = 10 * time.Second
 		held        = time.Second
 	)
-	var flying, highest atomic.Int32
+	var flying, tooMany atomic.Int32
 	full, release := make(chan struct{}), make(chan struct{})
+	filled := sync.OnceFunc(func() { close(full) })
 	p, _ := start(t, asking())
 	p.ask = func(w http.ResponseWriter, r *http.Request) {
-		n := flying.Add(1)
 		defer flying.Add(-1)
-		highest.Store(max(highest.Load(), n))
-		if n == most {
-			close(full)
+		switch n := flying.Add(1); {
+		case n > most:
+			tooMany.Add(1)
+		case n == most:
+			filled()
 		}
 		<-release
 		fetched(200, "{}")(w, r)
@@ -137,8 +140,8 @@ func TestFetchesAtOnce(t *testing.T) {
 			t.Errorf("an item is answered %s", a)
 		}
 	}
-	if n := highest.Load(); n > most {
-		t.Errorf("%d requests at once", n)
+	if n := tooMany.Load(); n > 0 {
+		t.Errorf("%d requests over the %d at once", n, most)
 	}
 	for _, a := range p.requests()[most:] {
 		if ms := a.body["timeout_ms"].(float64); ms > float64((deadline - held - time.Second).Milliseconds()) {
