@@ -3,6 +3,7 @@ package provider_test
 import (
 	"bytes"
 	"context"
+	_ "embed"
 	"encoding/json"
 	"io"
 	"log/slog"
@@ -89,17 +90,16 @@ func (j *journal) String() string {
 	return j.text.String()
 }
 
-func manifestOf(t *testing.T, replace ...string) []byte {
-	t.Helper()
-	raw, err := os.ReadFile("testdata/mikan.addon.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	return []byte(strings.NewReplacer(replace...).Replace(string(raw)))
+//go:embed testdata/mikan.addon.json
+var manifestJSON string
+
+// manifestOf is the manifest of the tests with texts replaced: the old one, then the new.
+func manifestOf(replace ...string) []byte {
+	return []byte(strings.NewReplacer(replace...).Replace(manifestJSON))
 }
 
-// start runs p against a panel until stop, and at the latest until the test ends. replace are pairs of
-// texts to put into the manifest, the old one and the new.
+// start runs p against a panel until stop, and at the latest until the test ends, with the manifest of
+// manifestOf.
 func start(t *testing.T, p provider.Provider, replace ...string) (_ *panel, stop func()) {
 	t.Helper()
 	s := &panel{t: t, items: make(chan item, 64), waiting: map[string]chan answer{}}
@@ -110,7 +110,7 @@ func start(t *testing.T, p provider.Provider, replace ...string) (_ *panel, stop
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	ended := make(chan error, 1)
-	raw := manifestOf(t, replace...)
+	raw := manifestOf(replace...)
 	go func() {
 		ended <- provider.Run(ctx, raw, func(provider.Deps) provider.Provider { return p }, addon.WithPanel(s.server.URL),
 			addon.WithBootstrapFile(bootstrap), addon.WithLogger(slog.New(slog.NewTextHandler(&s.journal, nil))))

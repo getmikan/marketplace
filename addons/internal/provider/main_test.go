@@ -28,7 +28,7 @@ func TestMain(m *testing.M) {
 // write to.
 func TestSelfCheck(t *testing.T) {
 	c := exec.Command(os.Args[0], "--mikan-self-check")
-	c.Env = []string{asAdapter + "=" + string(manifestOf(t)), "SYSTEMROOT=" + os.Getenv("SYSTEMROOT")}
+	c.Env = []string{asAdapter + "=" + string(manifestOf()), "SYSTEMROOT=" + os.Getenv("SYSTEMROOT")}
 	c.Dir = t.TempDir()
 	out, err := c.Output()
 	if want := `{"ref":"getmikan/example","version":"3.0.0","addon_api":">=3.0 <4"}` + "\n"; err != nil || string(out) != want {
@@ -46,8 +46,8 @@ func TestManifestGoesWithTheAdapter(t *testing.T) {
 		of  provider.Provider
 	}{
 		"no manifest":           {[]byte("{}"), &shop{}},
-		"no payments":           {manifestOf(t, `"payment"`, `"optional:payment"`), &shop{}},
-		"refunds nobody can do": {manifestOf(t), noRefund{&shop{}}},
+		"no payments":           {manifestOf(`"payment"`, `"optional:payment"`), &shop{}},
+		"refunds nobody can do": {manifestOf(), noRefund{&shop{}}},
 	} {
 		if err := provider.Run(t.Context(), c.raw, func(provider.Deps) provider.Provider { return c.of }); err == nil {
 			t.Errorf("%s: the adapter runs", name)

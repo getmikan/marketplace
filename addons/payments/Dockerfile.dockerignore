@@ -1,0 +1,10 @@
+# Only what the image is made of. catalog plan leaves the same files out of its inputs.
+*
+!go.mod
+!go.sum
+!internal/provider
+!payments
+internal/provider/providertest
+**/testdata
+**/*_test.go
+**/*.md

@@ -20,6 +20,8 @@ import (
 	addon "github.com/Miroshka000/mikan/sdk/addon-go"
 	"github.com/Miroshka000/mikan/sdk/addon-go/addonauth"
 	"github.com/Miroshka000/mikan/sdk/addon-go/manifest"
+
+	"github.com/getmikan/marketplace/addons/internal/provider"
 )
 
 const (
@@ -60,6 +62,7 @@ type Panel struct {
 	bootstrap string // the file
 	journal   journal
 	closed    chan struct{}
+	quiet     bool          // the journal is not for the output of the test
 	fetches   chan struct{} // the places of net/fetch
 	kv        KV
 
@@ -115,14 +118,15 @@ func New(t testing.TB, c Config) *Panel {
 	if err != nil {
 		t.Fatal("providertest: the contract: ", err)
 	}
-	m, err := manifest.Parse(c.Manifest)
+	raw := provider.Manifest(c.Manifest)
+	m, err := manifest.Parse(raw)
 	if err != nil {
 		t.Fatal("providertest: the manifest: ", err)
 	}
 	if m.Contributes.Payment == nil {
 		t.Fatal("providertest: the manifest is of no payment adapter: it has no contributes.payment")
 	}
-	p := &Panel{t: t, contract: rules, manifest: m, raw: c.Manifest, provider: c.Provider, closed: make(chan struct{}),
+	p := &Panel{t: t, contract: rules, manifest: m, raw: raw, provider: c.Provider, closed: make(chan struct{}),
 		fetches: make(chan struct{}, fetchesAtOnce), failures: map[string][]time.Time{}}
 	p.kv.now = p.now
 	p.queue.init(rules)
@@ -141,7 +145,7 @@ func (p *Panel) close() {
 	p.server.Close()
 	if where := p.leakIn([]byte(p.Journal())); where != "" {
 		p.t.Errorf("providertest: the journal of the adapter has the value of a secret (%s)", where)
-	} else if p.t.Failed() {
+	} else if p.t.Failed() && !p.quiet {
 		p.t.Logf("the journal of the adapter:\n%s", p.Journal())
 	}
 }
