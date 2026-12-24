@@ -112,11 +112,14 @@ func (kv *KV) serve(r *http.Request, path string, body []byte) reply {
 	return reply{status: http.StatusMethodNotAllowed}
 }
 
-// ifMatch is the version of If-Match, 0 without the header.
+// noVersion stands for no If-Match.
+const noVersion = -1
+
+// ifMatch is the version of If-Match.
 func ifMatch(h http.Header) (int64, *refusal) {
 	given := h.Get("If-Match")
 	if given == "" {
-		return 0, nil
+		return noVersion, nil
 	}
 	version, err := strconv.ParseInt(strings.Trim(given, `"`), 10, 64)
 	if err != nil {
@@ -154,7 +157,7 @@ func (kv *KV) put(key string, value []byte, query url.Values, want int64) reply 
 	switch {
 	case len(value) > kvValueMax:
 		return refuse(addonauth.CodeKVValueTooLarge, "").reply()
-	case absent && was.live(now), want != 0 && (!was.live(now) || was.version != want):
+	case absent && was.live(now), want != noVersion && (!was.live(now) || was.version != want):
 		return refuse(addonauth.CodeKVVersionMismatch, "").reply()
 	case kv.quota > 0 && kv.sizeWith(key, value) > kv.quota:
 		return refuse(addonauth.CodeKVQuotaExceeded, "kv_mib").reply()
@@ -182,7 +185,7 @@ func (kv *KV) sizeWith(key string, value []byte) int {
 
 func (kv *KV) delete(key string, want int64) reply {
 	v := kv.values[key]
-	if want != 0 && (!v.live(kv.now()) || v.version != want) {
+	if want != noVersion && (!v.live(kv.now()) || v.version != want) {
 		return refuse(addonauth.CodeKVVersionMismatch, "").reply()
 	}
 	delete(kv.values, key)

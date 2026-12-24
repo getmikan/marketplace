@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -39,6 +40,9 @@ var (
 	droppedHeaders = []string{"Accept-Encoding", "Accept-Charset"}
 	rangeHeaders   = []string{"Range", "Request-Range"}
 )
+
+// headerName is a token of RFC 9110.
+var headerName = regexp.MustCompile("^[!#$%&'*+.^_`|~0-9A-Za-z-]+$")
 
 // The reasons of fetch_failed and egress_denied this panel gives.
 const (
@@ -75,7 +79,7 @@ func (t handlerTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 	}()
 	select {
 	case resp := <-answered:
-		return resp, r.Context().Err()
+		return resp, nil
 	case <-r.Context().Done():
 		return nil, r.Context().Err()
 	}
@@ -191,6 +195,8 @@ func (r *fetchRequest) header() (http.Header, *refusal) {
 		case slices.Contains(deniedHeaders, name) || strings.HasPrefix(name, deniedPrefix),
 			len(r.Secrets) > 0 && slices.Contains(rangeHeaders, name):
 			return nil, refuse(addonauth.CodeInjectInvalid, "/headers/"+given)
+		case !headerName.MatchString(given):
+			return nil, misformed("body.headers", "header_name")
 		case header[name] != nil:
 			return nil, misformed("body.headers", "duplicate")
 		case strings.ContainsFunc(r.Headers[given], func(c rune) bool { return c < ' ' && c != '\t' || c == 0x7f }):

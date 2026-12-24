@@ -40,7 +40,11 @@ func adapterOf(h func(*addon.Ctx, *addon.Item) (any, error)) Run {
 	}
 }
 
+// yookassa is an installation with a shop and its key; provider nil answers everything with 200.
 func yookassa(t testing.TB, provider http.HandlerFunc) *Panel {
+	if provider == nil {
+		provider = func(http.ResponseWriter, *http.Request) {}
+	}
 	return New(t, Config{Manifest: manifestOf(t, "yookassa"), Settings: map[string]any{"shop_id": "500100"},
 		Secrets: map[string]string{"secret_key": shopKey}, Provider: Handler(provider)})
 }
@@ -140,6 +144,7 @@ func TestFetchRefusals(t *testing.T) {
 		header      http.Header
 		secrets     []string
 		code, value string // "" of an answer, and its status in value
+		misformed   bool   // 422, whatever the code
 	}{
 		"foreign host":          {url: "https://elsewhere.example/", code: "egress_denied", value: "host"},
 		"host under an allowed": {url: "https://a.rollypay.io/", code: "egress_denied", value: "host"},
@@ -152,7 +157,8 @@ func TestFetchRefusals(t *testing.T) {
 		"redirect":              {url: "https://rollypay.io/moved", secrets: []string{"api_key"}, value: "302"},
 		"over a mebibyte":       {url: "https://rollypay.io/big", code: "fetch_failed", value: "too_large"},
 		"silence":               {url: "https://rollypay.io/silent", code: "fetch_timeout"},
-		"method":                {url: "https://rollypay.io/", method: http.MethodOptions},
+		"no name of a header":   {url: "https://rollypay.io/", header: http.Header{"X Y": {"x"}}, method: http.MethodPost, misformed: true},
+		"method":                {url: "https://rollypay.io/", method: http.MethodOptions, misformed: true},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -175,7 +181,7 @@ func TestFetchRefusals(t *testing.T) {
 				} else if err == nil {
 					got.value = fmt.Sprint(resp.StatusCode)
 				}
-				if c.method != "" {
+				if c.misformed {
 					if refused == nil || refused.Status != http.StatusUnprocessableEntity {
 						t.Errorf("got %v, want a 422", err)
 					}

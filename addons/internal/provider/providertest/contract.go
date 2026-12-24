@@ -1,7 +1,6 @@
 package providertest
 
 import (
-	"embed"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -15,13 +14,9 @@ import (
 	"unicode/utf8"
 
 	"github.com/Miroshka000/mikan/sdk/addon-go/manifest"
-)
 
-// The contract is read from the JSON copies of mikan's spec/addons, so that this panel and the real
-// one go by the same forms, limits and vectors.
-//
-//go:embed testdata/inbox.json testdata/points.json
-var contractFiles embed.FS
+	"github.com/getmikan/marketplace/addons/spec"
+)
 
 const (
 	point = "payment.provider"
@@ -40,6 +35,8 @@ const (
 	kindRefund  = "payment.refund"
 )
 
+// contract is what mikan's spec/addons says of the lane payments: this panel and the real one go by the
+// same forms, limits and vectors.
 type contract struct {
 	point pointRules
 	inbox inboxRules
@@ -113,7 +110,7 @@ func readContract() (*contract, error) {
 		Points map[string]json.RawMessage `json:"points"`
 	}
 	for name, into := range map[string]any{"inbox": &c.inbox, "points": &points} {
-		raw, err := contractFiles.ReadFile("testdata/" + name + ".json")
+		raw, err := spec.Files.ReadFile(name + ".json")
 		if err != nil {
 			return nil, err
 		}
