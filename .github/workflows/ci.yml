@@ -64,6 +64,15 @@ jobs:
         run: go mod tidy -diff
       - run: go vet ./...
       - run: go test -race -count=1 ./...
+      # The rules in spec/ are those of mikan's signed asset, not edited here. Until mikan has a
+      # tag of the contract, SOURCE names a commit, and there is no asset to compare with.
+      - name: spec/ is the asset of its tag
+        run: |
+          if grep -q '^tag ' spec/SOURCE; then
+            go run ./cmd/specasset -check
+          else
+            echo "::notice::addons/spec comes from a commit of mikan: no signed asset to check it with"
+          fi
       - name: builds without the root of the repository
         run: |
           cp -R . "$RUNNER_TEMP/addons"

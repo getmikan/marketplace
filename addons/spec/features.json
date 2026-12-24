@@ -1,0 +1,87 @@
+{
+  "addon_api": "3.0",
+  "features": {
+    "bot.router": {
+      "phase": 2,
+      "side": "panel",
+      "since": "3.0",
+      "spec": [
+        "§8.1"
+      ],
+      "summary": {
+        "en": "The bot's commands, menu, /start links, buttons and free text reach the addon as items of the interactive lane",
+        "ru": "Команды, меню, ссылки /start, кнопки и свободный текст бота приходят аддону элементами полосы interactive"
+      },
+      "title": {
+        "en": "Bot router",
+        "ru": "Маршрутизатор бота"
+      }
+    },
+    "inbox.batch": {
+      "phase": 1,
+      "side": "panel",
+      "since": "3.0",
+      "spec": [
+        "§12.3"
+      ],
+      "summary": {
+        "en": "An inbox poll returns up to max items at once (up to 100), not one at a time",
+        "ru": "Опрос очереди отдаёт до max элементов за раз (до 100), а не по одному"
+      },
+      "title": {
+        "en": "Batched polls",
+        "ru": "Пачки в опросе"
+      }
+    },
+    "kv.batch": {
+      "phase": 1,
+      "side": "panel",
+      "since": "3.0",
+      "spec": [
+        "§9.2"
+      ],
+      "summary": {
+        "en": "POST /api/v1/addon/kv-batch: up to 100 get, put and delete operations in one request",
+        "ru": "POST /api/v1/addon/kv-batch: до 100 операций get, put и delete одним запросом"
+      },
+      "title": {
+        "en": "KV batches",
+        "ru": "Пакеты KV"
+      }
+    },
+    "relay": {
+      "phase": 1,
+      "side": "sdk",
+      "since": "3.0",
+      "spec": [
+        "§12.6"
+      ],
+      "summary": {
+        "en": "The addon runs behind mikan-addon relay: inbox items reach its application as local HTTP requests",
+        "ru": "Аддон работает через mikan-addon relay: элементы очереди приходят его приложению локальными HTTP-запросами"
+      },
+      "title": {
+        "en": "Relay",
+        "ru": "Relay"
+      }
+    },
+    "ui.bundle": {
+      "phase": 1,
+      "side": "panel",
+      "since": "3.0",
+      "spec": [
+        "§8.6",
+        "§12.2"
+      ],
+      "summary": {
+        "en": "The panel takes the page bundle with PUT /api/v1/addon/ui/bundle and serves its files to the admin's frame itself",
+        "ru": "Панель принимает бандл страниц PUT /api/v1/addon/ui/bundle и сама отдаёт его файлы кадру админки"
+      },
+      "title": {
+        "en": "Page bundle",
+        "ru": "Бандл страниц"
+      }
+    }
+  },
+  "format": 1
+}

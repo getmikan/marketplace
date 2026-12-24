@@ -1,0 +1,202 @@
+{
+  "addon": {
+    "build": "из SHA коммита mikan со своей версией 3.x, а не клоном тега",
+    "iid": "telegram",
+    "image": "ghcr.io/getmikan/tool-telegram",
+    "major": 3,
+    "points": [
+      "bot.holder"
+    ],
+    "ref": "getmikan/telegram",
+    "tier": "official"
+  },
+  "auto_install": {
+    "audit": true,
+    "from": "ceiling",
+    "grant": "права манифеста ∩ потолок; лишнее не выдаётся",
+    "official_install": "официальной считается только установка из каталога (source пустой) с образом ghcr.io/getmikan/tool-telegram@… (§16.5, шаг 2); своя установка с тем же id официальной не считается",
+    "retry_after": "1h",
+    "when": [
+      "бот Telegram включён в панели",
+      "у панели нет держателя бота",
+      "админ не удалял официальный бот (AutoBotKey не false)",
+      "в каталоге v3 есть версия 3.x, цепочка подписей «корень → свежесть → документ → манифест» сходится"
+    ]
+  },
+  "ceiling": [
+    {
+      "required": true,
+      "scope": "bot:holder"
+    },
+    {
+      "required": true,
+      "scope": "bot:notices"
+    },
+    {
+      "objects": [
+        "subject"
+      ],
+      "required": true,
+      "scope": "accounts:read"
+    },
+    {
+      "objects": [
+        "subject"
+      ],
+      "required": true,
+      "scope": "accounts:act"
+    },
+    {
+      "objects": [
+        "subject"
+      ],
+      "required": true,
+      "ru": "у official опасность sens, без бюджета transfers_per_day; перенос и отвязка — с подтверждением владельца (§8.5)",
+      "scope": "accounts:link"
+    },
+    {
+      "objects": [
+        "subject"
+      ],
+      "required": true,
+      "scope": "billing:invoice"
+    },
+    {
+      "required": true,
+      "scope": "service:read"
+    },
+    {
+      "required": true,
+      "scope": "catalog:read"
+    },
+    {
+      "fields": [
+        "pii"
+      ],
+      "objects": [
+        "subject"
+      ],
+      "required": true,
+      "ru": "имя подписки — pii, бот показывает его подписчику почти в каждом тексте (tgbot/screens.go:83, 479)",
+      "scope": "users:read"
+    },
+    {
+      "fields": [
+        "pii"
+      ],
+      "objects": [
+        "subject"
+      ],
+      "required": true,
+      "ru": "метки устройств — pii",
+      "scope": "devices:read"
+    }
+  ],
+  "ci": [
+    {
+      "id": "ceiling_covers_manifest",
+      "ru": "каждая область манифеста с селекторами и полями покрыта потолком"
+    },
+    {
+      "id": "v2_covers_manifest",
+      "ru": "каждая область манифеста выводится из v2.grant через v2.map"
+    },
+    {
+      "id": "required_granted",
+      "ru": "все required из ceiling есть в манифесте: иначе установка встала бы в pending_consent"
+    },
+    {
+      "id": "excluded_absent",
+      "ru": "манифест не просит ничего из excluded"
+    },
+    {
+      "id": "auto_install_generated",
+      "ru": "auto_install в документе аддона совпадает со сгенерированным из этого файла"
+    },
+    {
+      "id": "community_rules",
+      "ru": "манифест проходит проверку уровня community, кроме auto_install"
+    },
+    {
+      "id": "no_panel_imports",
+      "ru": "depguard: бот не импортирует пакеты панели (mikan/internal/panel/...), живёт только на публичном API"
+    },
+    {
+      "id": "build_from_commit",
+      "ru": "образ собран из SHA коммита mikan, версия 3.x, запись только в каталоге v3"
+    },
+    {
+      "id": "stand_screens",
+      "ru": "на стенде бот рисует все восемь системных экранов и уведомления с переменными текстов (golden-тесты на эмуляторе и на панели через /api/v1)"
+    }
+  ],
+  "excluded": {
+    "alerts:send": "алерты админу шлёт панель",
+    "bot:chats": "официальный бот не публикует в выданные чаты",
+    "bot:send": "держатель пишет через прокси (§8.2); область приходит в ф.2",
+    "events.*:read": "уведомления держателю приходят через bot:notices без доступа к подписке (§7.5); events{all} v2 не переносится",
+    "users.link:read": "ссылки только плейсхолдерами (§8.3)"
+  },
+  "format": 1,
+  "since": "3.0",
+  "storage": [
+    "kv"
+  ],
+  "v2": {
+    "grant": [
+      "bot",
+      "users:read",
+      "users:write",
+      "billing:invoice",
+      "events",
+      "kv"
+    ],
+    "map": {
+      "billing:invoice": [
+        {
+          "objects": [
+            "subject"
+          ],
+          "scope": "billing:invoice"
+        },
+        "catalog:read"
+      ],
+      "bot": [
+        "bot:holder",
+        "bot:notices",
+        "service:read",
+        "catalog:read",
+        "accounts:read"
+      ],
+      "events": [],
+      "kv": [
+        "storage.kv"
+      ],
+      "users:read": [
+        "accounts:read",
+        {
+          "fields": [
+            "pii"
+          ],
+          "objects": [
+            "subject"
+          ],
+          "scope": "users:read"
+        },
+        {
+          "fields": [
+            "pii"
+          ],
+          "objects": [
+            "subject"
+          ],
+          "scope": "devices:read"
+        }
+      ],
+      "users:write": [
+        "accounts:act",
+        "accounts:link"
+      ]
+    }
+  }
+}
