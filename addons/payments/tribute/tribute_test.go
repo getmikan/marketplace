@@ -242,17 +242,20 @@ func TestCheckNamesTheField(t *testing.T) {
 	}
 }
 
-// Only what is proven to be forged is refused for good: Tribute sends the rest again.
+// Only what is proven to be forged is refused for good: Tribute sends the rest again. The panel hands
+// over no notification without the key, so one that cannot be checked is an item in hand already.
 func TestNotificationNobodyCanCheck(t *testing.T) {
 	s := newStand(t, nil)
 	s.Start(run)
 	ext := s.invoice(4217, buyer, 19900)
 	s.want("no body and no signature", s.notify(nil, ""), refused)
 	s.want("the name of the key for a signature", s.notify(notification(11, 1, buyer), apiKey), refused)
+	body := notification(11, 1, buyer)
+	inHand := map[string]any{"remote_ip": "203.0.113.7", "headers": http.Header{"Trbt-Signature": {sign(body)}}, "secret_headers": map[string]string{}, "body_base64": body}
 	s.Reenter(apiKey)
-	s.want("a key to enter again", s.buy(11, 1, buyer), unavailable)
+	s.want("a key to enter again", outcome(s.Do(t.Context(), "payment.webhook", inHand)), unavailable)
 	s.Save(nil, nil)
-	s.want("no key", s.buy(11, 1, buyer), unavailable)
+	s.want("no key", outcome(s.Do(t.Context(), "payment.webhook", inHand)), unavailable)
 	s.Save(nil, map[string]string{apiKey: key})
 	s.want("the key entered again", s.buy(11, 1, buyer), paidBy(ext))
 }
