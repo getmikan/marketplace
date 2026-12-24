@@ -63,6 +63,12 @@ inv/<buyer's Telegram id>/<product id>/<payment id, 19 digits>
   purchases at once pay two invoices, and no crash leaves a purchase without its invoice.
 - The status of an invoice the book does not have puts it there. So the adapter learns of the
   invoices opened on protocol v1.
+- The panel does not get every invoice in the book: a buyer who closes the Mini App while one is
+  made leaves it there, and the payment has failed. So with the first status of a paid invoice
+  the value gets `"pays": <payment id>`. A purchase without it for 15 minutes was given to an
+  invoice the panel does not have. It then pays another open invoice of the buyer for that product
+  at the same price, the first the panel asks about, and `pays` names that payment. The journal has
+  a warning with the purchase id.
 - For 15 minutes after a start a purchase that matches no invoice is answered
   `provider_unavailable`, and Tribute delivers it again later (it retries for about a day): by
   then the panel has asked about every open invoice. After that such a purchase is logged as a
@@ -73,6 +79,7 @@ inv/<buyer's Telegram id>/<product id>/<payment id, 19 digits>
 ### Other than on protocol v1
 
 - The book is in the store and not in memory: a restart loses nothing.
+- A purchase is not lost with an invoice the panel never got.
 - An open invoice whose price Tribute does not give is `pending` for 0 RUB; v1 left the currency
   empty, which the contract does not take. The panel reads the amount of a paid invoice only.
 - A purchase of a product the admin has taken out of `products` still pays the invoice opened
