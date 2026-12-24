@@ -1,7 +1,7 @@
 # Platega adapter
 
 SBP, cards, Sberpay, international payments and crypto through
-[Platega](https://docs.platega.io/), on protocol v3 ([how the adapters work](../README.md)).
+[Platega](https://docs.platega.com/), on protocol v3 ([how the adapters work](../README.md)).
 Image: `ghcr.io/getmikan/adapter-platega`. Currency: RUB.
 
 ## Settings
@@ -27,8 +27,9 @@ Under Callback URLs in the dashboard, enter the notification URL the panel shows
 Errors: 401 and 403 → `bad_credentials`, 404 → `not_found`, 429, 5xx, a redirect and an answer
 that is not JSON → `provider_unavailable`, other refusals → `platega_http_<status>`.
 
-Not checked against a live shop: that the payment page is always on `pay.platega.io`, the only
-host the panel takes.
+The panel takes payment pages on `pay.platega.io` alone. Platega's documentation says that the domain of
+the page depends on the settings of the shop and may change: a shop with another one gets
+`checkout_host_denied` and no invoice, and its host has to be added to `checkout_hosts`.
 
 ## What differs from the adapter of protocol v1
 
