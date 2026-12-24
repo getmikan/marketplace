@@ -18,7 +18,8 @@ the `payment.*` kinds in `inbox.yaml`. Copies are in [`addons/spec`](../spec).
 
 An adapter is a container with a manifest, `mikan.addon.json`. It polls the lane `payments` of
 the panel's queue and answers the items in it; mikan's Go SDK does the polling. An item lives
-for 40 seconds, or for as long as the buyer waits, if that is less.
+for 40 seconds, or for as long as the buyer waits, if that is less. When he leaves early, the
+adapter is not told: an invoice it makes after that is one the panel never asks about.
 
 | Item | Body, besides `settings` and `secrets` | Result |
 |---|---|---|
