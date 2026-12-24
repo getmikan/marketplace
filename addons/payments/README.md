@@ -105,8 +105,9 @@ plays the requests recorded from the adapters of protocol v1.
 1. Create `addons/payments/<id>/` with `main.go`, `<id>.go`, `mikan.addon.json` and `README.md`.
    The directory, the end of `ref` (`getmikan/<id>`) and the image
    (`ghcr.io/getmikan/adapter-<id>`) have the same id.
-2. In the manifest leave `runtime.digest`, `source.commit` and `publisher.key` as zeros: the
-   catalog build fills them in. `runtime` asks for `"mem_mb": 64` and `"cpus": 0.25`.
+2. In the manifest leave `runtime.digest`, `source.commit` and `publisher.key` as zeros, copied
+   from another adapter: the catalog build fills them in. `runtime` asks for `"mem_mb": 64` and
+   `"cpus": 0.25`.
 3. Implement `provider.Provider`, and `provider.Refunder` with the capability `refund`. The whole
    `main`:
 

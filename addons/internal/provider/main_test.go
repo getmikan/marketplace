@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/getmikan/marketplace/addons/internal/provider"
+	"github.com/getmikan/marketplace/addons/internal/trustdoc"
 )
 
 // asAdapter makes this test binary the program of an adapter, for the tests of Main.
@@ -36,6 +37,14 @@ func TestSelfCheck(t *testing.T) {
 	}
 	if left, err := os.ReadDir(c.Dir); err != nil || len(left) > 0 {
 		t.Errorf("the self-check left %v, %v", left, err)
+	}
+}
+
+// The manifest of the tests is a template, as those in the repository are: TestSelfCheck and all the
+// others run on the zeros the build of the catalog replaces.
+func TestManifestIsATemplate(t *testing.T) {
+	if !strings.Contains(manifestJSON, `"`+trustdoc.ZeroKey+`"`) {
+		t.Errorf("publisher.key is not %s", trustdoc.ZeroKey)
 	}
 }
 
