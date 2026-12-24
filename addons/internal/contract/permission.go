@@ -4,6 +4,7 @@ import (
 	"maps"
 	"math"
 	"slices"
+	"strings"
 
 	"github.com/Miroshka000/mikan/sdk/addon-go/manifest"
 )
@@ -40,20 +41,28 @@ func (p *permission) reach() string {
 }
 
 // covers says whether q has no objects beyond those of p: all covers every selector, and none of
-// the rest covers another one (§4.1).
+// the rest covers another one (§4.1). The objects of a scope of refs are the addons they name.
 func (p *permission) covers(q *permission) bool {
-	return p.objects == all || p.objects == q.objects && (p.segmentAsAll || !q.segmentAsAll)
+	return p.objects == all || p.objects == q.objects && (p.segmentAsAll || !q.segmentAsAll) &&
+		!slices.ContainsFunc(q.Refs, func(ref string) bool { return !slices.Contains(p.Refs, ref) })
 }
 
-// withObjects names the objects for a reason, nothing for a scope without them.
-func (p *permission) withObjects() string {
+// named are the objects for a reason, "" for a scope without them.
+func (p *permission) named() string {
 	switch {
 	case p.segmentAsAll:
-		return " with objects segment, which counts as all: the addon may change what a segment goes by"
-	case p.objects == "":
-		return ""
+		return "segment, which counts as all: the addon may change what a segment goes by"
+	case len(p.Refs) > 0:
+		return strings.Join(p.Refs, ", ")
 	}
-	return " with objects " + p.objects
+	return p.objects
+}
+
+func (p *permission) withObjects() string {
+	if objects := p.named(); objects != "" {
+		return " with objects " + objects
+	}
+	return ""
 }
 
 // limit is what the permission may spend of a limit. One that is no number counts as endless, so
@@ -70,15 +79,23 @@ func (p *permission) limit(name string) int64 {
 	return n
 }
 
-// manualIf are the conditions of the review the permission meets and had, nil for none, did not.
+// manualIf are the conditions of the review the permission meets and had, nil for none, did not. A
+// class of fields was looked at with the objects it came with: that of more of them is another right.
 func (p *permission) manualIf(had *permission) []string {
 	var reasons []string
-	if slices.Contains(p.scope.Review.ManualIf.Objects, p.reach()) && (had == nil || !had.covers(p)) {
+	wider := had == nil || !had.covers(p)
+	byObjects := wider && slices.Contains(p.scope.Review.ManualIf.Objects, p.reach())
+	if byObjects {
 		reasons = append(reasons, "scope "+p.Scope+p.withObjects())
 	}
 	for _, class := range p.Fields {
-		if slices.Contains(p.scope.Review.ManualIf.Fields, class) && (had == nil || !slices.Contains(had.Fields, class)) {
-			reasons = append(reasons, "scope "+p.Scope+" with fields "+class)
+		reason := "scope " + p.Scope + " with fields " + class
+		switch {
+		case !slices.Contains(p.scope.Review.ManualIf.Fields, class):
+		case had == nil || !slices.Contains(had.Fields, class):
+			reasons = append(reasons, reason)
+		case wider && !byObjects:
+			reasons = append(reasons, reason+" and objects "+p.named()+" instead of "+had.named())
 		}
 	}
 	return reasons
@@ -89,7 +106,7 @@ func (p *permission) beyond(had *permission) []string {
 	var reasons []string
 	name := "scope " + p.Scope
 	if !had.covers(p) {
-		reasons = append(reasons, name+p.withObjects()+" instead of "+had.objects)
+		reasons = append(reasons, name+p.withObjects()+" instead of "+had.named())
 	}
 	for _, class := range p.Fields {
 		if !slices.Contains(had.Fields, class) {
