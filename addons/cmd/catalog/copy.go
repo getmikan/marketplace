@@ -34,11 +34,8 @@ func (c command) copy(args []string) error {
 		return fmt.Errorf("%s has no catalog of v3 to copy", *previous)
 	}
 	made := floor{Seq: last.Root.Seq, SHA256: last.RootSHA256}
-	// Until the first floor is in Git there is one root alone: no second is planned without it.
-	if !f.empty() || made.Seq != 1 {
-		if err := f.check(made.Seq, made.SHA256); err != nil {
-			return fmt.Errorf("the last release: %w", err)
-		}
+	if err := f.checkOwn(made); err != nil {
+		return fmt.Errorf("the last release: %w", err)
 	}
 	if err := last.Files().Write(*out); err != nil {
 		return err

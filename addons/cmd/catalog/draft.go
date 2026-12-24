@@ -75,6 +75,9 @@ func (t tree) draft(prev *trustdoc.Set, publisher trustdoc.Publisher, added map[
 		if err := checkRevocations(doc); err != nil {
 			return d, fmt.Errorf("%s: %s: %w", revokedFile, a.ref, err)
 		}
+		if err := t.checkSigner(prev, doc.Newest()); err != nil {
+			return d, fmt.Errorf("%s: %w", a.ref, err)
+		}
 		doc.Trim(keepVersions)
 		d.Addons = append(d.Addons, doc)
 	}
@@ -95,6 +98,12 @@ func (t tree) checkKnown(prev *trustdoc.Set) error {
 			}
 		}
 	}
+	for _, r := range t.revoked.Refs {
+		// One of an author is for what the registry gave out, and nothing here knows it.
+		if trustdoc.Namespace(r.Ref) == trustdoc.OfficialNS && !t.everHad(prev, r.Ref) {
+			return fmt.Errorf("%s: refs: the catalog has never had %s", revokedFile, r.Ref)
+		}
+	}
 	for _, v := range t.revoked.Versions {
 		if !has(v.Ref) {
 			return fmt.Errorf("%s: versions: the catalog has no %s", revokedFile, v.Ref)
@@ -104,6 +113,30 @@ func (t tree) checkKnown(prev *trustdoc.Set) error {
 		if !has(ref) {
 			return fmt.Errorf("%s: min_safe: the catalog has no %s", revokedFile, ref)
 		}
+	}
+	return nil
+}
+
+// everHad says whether an addon revoked whole is one of the catalog's: its directory is still here,
+// or the last release has it, as an addon or as one taken back.
+func (t tree) everHad(prev *trustdoc.Set, ref string) bool {
+	if slices.Contains(t.withdrawn, ref) {
+		return true
+	}
+	return prev != nil && (prev.Root.Lists(ref) ||
+		slices.ContainsFunc(prev.Root.RevokedRefs, func(r trustdoc.RevokedRef) bool { return r.Ref == ref }))
+}
+
+// checkSigner refuses to revoke a key the publisher has left while it is the one that signed the
+// newest version of an addon: servers would stop the addon and find none to go over to. What the
+// build is yet to sign is not in prev.
+func (t tree) checkSigner(prev *trustdoc.Set, newest trustdoc.Version) error {
+	if prev == nil {
+		return nil
+	}
+	m, published := prev.Manifests[newest.ManifestSHA256]
+	if published && t.revoked.RevokesKey(m.Publisher.Key) {
+		return fmt.Errorf("%s revokes the key that signed %s, the newest version, and servers would stop it: raise the version in the same change", revokedFile, newest.Version)
 	}
 	return nil
 }

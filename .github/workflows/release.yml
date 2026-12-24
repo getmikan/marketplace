@@ -356,10 +356,21 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
+      # The module of v3 names a patch release of Go. The runner's own for the root module may be
+      # behind it, and setup-go lets Go download no other.
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version-file: go.mod
+          go-version-file: ${{ env.V3 == 'none' && 'go.mod' || 'addons/go.mod' }}
           cache: false
+      # The approval may take 30 days, and a failed job can be run again for as long: a release that
+      # came out meanwhile must not be undone, nor v3 dropped by a run from before its first one.
+      - name: Nothing has come out since the plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ needs.test.outputs.base }}
+        run: |
+          latest="$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)"
+          if [ "$latest" != "$BASE" ]; then echo "::error::$latest has come out since this run planned from $BASE: start a new run"; exit 1; fi
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-plan
@@ -381,16 +392,13 @@ jobs:
           done
           go run ./cmd/index build -plan plan.json "${args[@]}" -out dist
           go run ./cmd/index verify dist/index.json
-      # The approval may take 30 days: a release that came out meanwhile must not be undone. The
-      # freshness is not taken along, for the job timestamp makes a new one.
+      # Without the freshness, for the job timestamp makes a new one.
       - if: env.V3 != 'none'
         name: Read the last release
         env:
           GH_TOKEN: ${{ github.token }}
           BASE: ${{ needs.test.outputs.base }}
         run: |
-          latest="$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)"
-          if [ "$latest" != "$BASE" ]; then echo "::error::$latest has come out since this run planned from $BASE: start a new run"; exit 1; fi
           mkdir previous
           gh release download "$BASE" --repo "$GITHUB_REPOSITORY" --dir previous --pattern 'index.*' --pattern 'addon.*' --pattern 'publisher.*' --pattern 'manifest.*'
       - if: env.V3 != 'none'
@@ -477,8 +485,9 @@ jobs:
           go-version-file: addons/go.mod
           cache: false
       - run: go -C addons build -o "$RUNNER_TEMP/catalog" ./cmd/catalog
-      # Run again much later, this job would put an old catalog back.
-      - name: Read the draft
+      # Run again much later, this job would put an old catalog back. It is then held to the floor
+      # main has by now: that of the run's own commit is as old as the draft.
+      - name: Read the draft and the floor of the root
         env:
           GH_TOKEN: ${{ github.token }}
           BASE: ${{ needs.test.outputs.base }}
@@ -490,12 +499,13 @@ jobs:
           fi
           mkdir release
           gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir release
+          gh api -H "Accept: application/vnd.github.raw+json" "repos/$GITHUB_REPOSITORY/contents/addons/root-floor.v3.json?ref=main" > floor.json
       - name: Sign the freshness
         env:
           MARKETPLACE_TIMESTAMP_KEY: ${{ secrets.MARKETPLACE_TIMESTAMP_KEY }}
           ROOT: ${{ needs.publish.outputs.root }}
         run: |
-          "$RUNNER_TEMP/catalog" timestamp -root release/index.v3.json -approved "$ROOT" -out fresh > freshness.json
+          "$RUNNER_TEMP/catalog" timestamp -root release/index.v3.json -approved "$ROOT" -floor floor.json -out fresh > freshness.json
           cp fresh/* release/
           "$RUNNER_TEMP/catalog" verify release
       - name: Publish the release
@@ -510,7 +520,7 @@ jobs:
       - name: Ask for the floor of the root
         run: |
           line="$(jq -c '{seq: .root_seq, sha256: .root_sha256}' freshness.json)"
-          if [ "$line" = "$(jq -c '{seq, sha256}' addons/root-floor.v3.json)" ]; then exit 0; fi
+          if [ "$line" = "$(jq -c '{seq, sha256}' floor.json)" ]; then exit 0; fi
           {
             echo "### Raise the floor of the root"
             echo "Make this the only line of addons/root-floor.v3.json, by a pull request into main:"

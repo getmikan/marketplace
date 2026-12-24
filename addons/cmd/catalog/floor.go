@@ -39,16 +39,25 @@ func (f floor) empty() bool { return f == floor{} }
 
 // check refuses a root older than the floor, or another one under its seq. A newer one passes: the
 // line in Git comes by a pull request after the release.
-func (f floor) check(seq int64, sha256 string) error {
+func (f floor) check(root floor) error {
 	switch {
 	case f.empty():
 		return errNoFloor
-	case seq < f.Seq:
-		return fmt.Errorf("the root has seq %d, below %d of %s: it is an old one put back", seq, f.Seq, floorFile)
-	case seq == f.Seq && sha256 != f.SHA256:
-		return fmt.Errorf("the root with seq %d is not the one of %s: sha256 %s", seq, floorFile, sha256)
+	case root.Seq < f.Seq:
+		return fmt.Errorf("the root has seq %d, below %d of %s: it is an old one put back", root.Seq, f.Seq, floorFile)
+	case root.Seq == f.Seq && root != f:
+		return fmt.Errorf("the root with seq %d is not the one of %s: sha256 %s", root.Seq, floorFile, root.SHA256)
 	}
 	return nil
+}
+
+// checkOwn is check for a root of this repository's own releases, before the first floor is in Git
+// as well: there is one root alone then, for no second is planned without it.
+func (f floor) checkOwn(root floor) error {
+	if f.empty() && root.Seq == 1 {
+		return nil
+	}
+	return f.check(root)
 }
 
 // parseApproved reads -approved, <seq>:<sha256> of the root the run has made.

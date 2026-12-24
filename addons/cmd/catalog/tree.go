@@ -48,7 +48,8 @@ var imagePrefix = map[string]string{
 
 // tree is what the repository says of the catalog.
 type tree struct {
-	addons    []addon // by ref, without those revoked whole
+	addons    []addon  // by ref, without those revoked whole
+	withdrawn []string // the refs of those, as long as they have a directory
 	freshness []string
 	revoked   trustdoc.Revoked
 	floor     floor
@@ -83,8 +84,14 @@ func readTree(root string) (tree, error) {
 	if t.rotation, err = readRotation(root); err != nil {
 		return t, err
 	}
-	t.addons, err = readAddons(root)
-	t.addons = slices.DeleteFunc(t.addons, func(a addon) bool { return t.revoked.Revokes(a.ref) })
+	addons, err := readAddons(root)
+	for _, a := range addons {
+		if t.revoked.Revokes(a.ref) {
+			t.withdrawn = append(t.withdrawn, a.ref)
+		} else {
+			t.addons = append(t.addons, a)
+		}
+	}
 	return t, err
 }
 

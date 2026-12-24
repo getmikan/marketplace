@@ -121,6 +121,10 @@ func TestPlanRefuses(t *testing.T) {
 		"a revocation of no addon": {func(w *world) {
 			w.write(revokedFile, `{"keys": [], "refs": [], "versions": [], "min_safe": {"getmikan/yokassa": "3.0.0"}}`)
 		}, "the catalog has no getmikan/yokassa"},
+		"a typo in refs": {func(w *world) {
+			w.write(revokedFile, `{"keys": [], "versions": [], "min_safe": {},
+				"refs": [{"ref": "getmikan/yokassa", "reason": "a leak", "at": "2027-03-02T00:00:00Z"}]}`)
+		}, "refs: the catalog has never had getmikan/yokassa"},
 		"a min_safe nobody has": {func(w *world) {
 			w.write(revokedFile, `{"keys": [], "refs": [], "versions": [], "min_safe": {"getmikan/yookassa": "3.0.1"}}`)
 		}, "nobody could run any"},
@@ -339,21 +343,31 @@ func TestRenewal(t *testing.T) {
 	w.release()
 }
 
-// TestRotatePublisher: a new key of the publisher comes by a rotation, once, and the versions of
-// the old one stay.
-func TestRotatePublisher(t *testing.T) {
-	w := released(t)
-	body, err := json.Marshal(trustdoc.RotateDoc{Format: 3, NS: trustdoc.OfficialNS, OldFP: fingerprint(textOf("getmikan")),
-		NewKey: textOf("getmikan next"), Seq: 1, At: trustdoc.Time(w.now)})
+// rotate puts the change of the publisher's key into the repository, and the new key into the
+// environment.
+func (w *world) rotate(from, to string) {
+	t := w.t
+	t.Helper()
+	body, err := json.Marshal(trustdoc.RotateDoc{Format: 3, NS: trustdoc.OfficialNS, OldFP: fingerprint(textOf(from)),
+		NewKey: textOf(to), Seq: 1, At: trustdoc.Time(w.now)})
 	if err != nil {
 		t.Fatal(err)
 	}
-	sig, err := addontrust.Sign(addontrust.ContextPublisherRotate, testKey("getmikan"), body)
+	sig, err := addontrust.Sign(addontrust.ContextPublisherRotate, testKey(from), body)
 	if err != nil {
 		t.Fatal(err)
 	}
 	w.write(trustdoc.RotateFile, string(body))
 	w.write(trustdoc.RotateFile+trustdoc.SigSuffix, fmt.Sprintf("%s\n", base64.StdEncoding.EncodeToString(sig)))
+	w.env[publisherSecret] = pemOf(t, to)
+}
+
+// TestRotatePublisher: a new key of the publisher comes by a rotation, once, and the versions of
+// the old one stay.
+func TestRotatePublisher(t *testing.T) {
+	w := released(t)
+	w.rotate("getmikan", "getmikan next")
+	w.env[publisherSecret] = pemOf(t, "getmikan")
 	p, err := w.plan()
 	if err != nil {
 		t.Fatal(err)
@@ -367,6 +381,24 @@ func TestRotatePublisher(t *testing.T) {
 	w.release()
 	if set := w.set(); len(set.Publishers[trustdoc.OfficialNS].Rotations) != 1 || len(set.Addons["getmikan/yookassa"].Versions) != 2 {
 		t.Errorf("%+v", set.Publishers)
+	}
+}
+
+// TestRevokeFormerKey: the key the publisher has left is revoked only once every addon has a version
+// of the new one, for servers stop whatever the revoked key has signed.
+func TestRevokeFormerKey(t *testing.T) {
+	w := released(t)
+	w.rotate("getmikan", "getmikan next")
+	w.release()
+	w.write(revokedFile, fmt.Sprintf(`{"keys": [{"fp": %q, "reason": "a leak", "at": "2027-03-02T00:00:00Z"}], "refs": [], "versions": [], "min_safe": {}}`,
+		fingerprint(textOf("getmikan"))))
+	w.adapter("yookassa", "3.0.1")
+	_, err := w.plan()
+	refused(t, "the bot has no version of the new key", err, "getmikan/telegram: "+revokedFile+" revokes the key that signed 3.0.0")
+	w.bot("3.0.1", botCommit)
+	w.release()
+	if set := w.set(); len(set.Root.RevokedKeys) != 1 || len(set.Addons["getmikan/telegram"].Versions) != 2 {
+		t.Errorf("%+v", set.Root)
 	}
 }
 
@@ -387,6 +419,14 @@ func TestTimestampRefuses(t *testing.T) {
 	}{
 		"an old root put back":       {func() []string { w.dist = old; return []string{"-floor", floorPath} }, "an old one put back"},
 		"another root than approved": {func() []string { w.dist = old; return []string{"-approved", "2:" + sha256} }, "another one was approved"},
+		"a root approved long ago": {func() []string {
+			w.dist = old
+			return []string{"-approved", "1:" + trustdoc.SHA256(w.files(old)[trustdoc.RootFile]), "-floor", floorPath}
+		}, "an old one put back"},
+		"a second root before the floor": {func() []string {
+			w.write(floorFile, `{"seq": 0, "sha256": ""}`)
+			return []string{"-approved", "2:" + sha256, "-floor", floorPath}
+		}, "names no root yet"},
 		"another one under its seq": {func() []string {
 			w.write(floorFile, `{"seq": 2, "sha256": "`+strings.Repeat("a", 64)+`"}`)
 			return []string{"-floor", floorPath}
@@ -397,7 +437,7 @@ func TestTimestampRefuses(t *testing.T) {
 			return []string{"-approved", "2:" + sha256}
 		}, "names no key"},
 		"no key":                {func() []string { delete(w.env, timestampSecret); return []string{"-approved", "2:" + sha256} }, "it is not set"},
-		"nobody approved it":    {func() []string { return nil }, "one of -floor and -approved"},
+		"nobody approved it":    {func() []string { return nil }, "-floor or -approved"},
 		"a root that has ended": {func() []string { w.now = w.now.Add(181 * 24 * time.Hour); return []string{"-approved", "2:" + sha256} }, "it ended at"},
 	} {
 		dist, now, secret, line := w.dist, w.now, w.env[timestampSecret], readFile(t, floorPath)
@@ -414,6 +454,14 @@ func TestTimestampRefuses(t *testing.T) {
 	w.write(floorFile, `{"seq": 1, "sha256": "`+trustdoc.SHA256(w.files(old)[trustdoc.RootFile])+`"}`)
 	if f, err := w.stamp("-floor", floorPath); err != nil || !f.FloorBehind {
 		t.Errorf("a newer root than the floor: %+v, %v", f, err)
+	}
+	if _, err := w.stamp("-approved", "2:"+sha256, "-floor", floorPath); err != nil {
+		t.Errorf("the root of the run, above the floor: %v", err)
+	}
+	w.dist = old
+	w.write(floorFile, `{"seq": 0, "sha256": ""}`)
+	if _, err := w.stamp("-approved", "1:"+trustdoc.SHA256(w.files(old)[trustdoc.RootFile]), "-floor", floorPath); err != nil {
+		t.Errorf("the first root, before the floor names it: %v", err)
 	}
 }
 

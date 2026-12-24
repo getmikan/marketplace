@@ -14,10 +14,10 @@
 //	catalog copy -previous DIR -out dist
 //	    puts the files of the last release there as they are, but for the freshness, for a release
 //	    of the catalog of protocol v2 alone, and prints the same line
-//	MARKETPLACE_TIMESTAMP_KEY=… catalog timestamp -root dist/index.v3.json -approved 7:<sha256> -out dist
+//	MARKETPLACE_TIMESTAMP_KEY=… catalog timestamp -root dist/index.v3.json -approved 7:<sha256> -floor root-floor.v3.json -out dist
 //	MARKETPLACE_TIMESTAMP_KEY=… catalog timestamp -root latest/index.v3.json -floor root-floor.v3.json -out dist
-//	    signs the freshness of a root the reviewer approved: the very one the run has just made,
-//	    or for the daily run one that is not below the root in Git
+//	    signs the freshness of a root the reviewer approved: the very one the run has made, or for
+//	    the daily run any that is not below the root in Git
 //	catalog verify DIR
 //	    checks a published release as a server does, down to every manifest
 //	catalog fingerprint < pub.pem

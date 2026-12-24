@@ -54,8 +54,11 @@ jobs:
     permissions:
       contents: write # replaces the freshness in the last release
     steps:
+      # main as it is now: a run can be started again for 30 days, and the floor of its own commit
+      # would let a root of that day through.
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
+          ref: main
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:

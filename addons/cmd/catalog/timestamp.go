@@ -27,19 +27,19 @@ func (c command) timestamp(args []string) error {
 	key := keyFlag(fs)
 	rootFile := fs.String("root", "", "the root, index.v3.json with its .sig next to it")
 	floorPath := fs.String("floor", "", "root-floor.v3.json of the main branch: a root below it is refused")
-	approved := fs.String("approved", "", "<seq>:<sha256> of the root this run has published: no other is taken")
+	approved := fs.String("approved", "", "<seq>:<sha256> of the root this run has made: no other is taken")
 	out := fs.String("out", "dist", "the directory of the freshness")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	if *rootFile == "" || (*floorPath == "") == (*approved == "") {
-		return errors.New("-root and one of -floor and -approved are required")
+	if *rootFile == "" || *floorPath == "" && *approved == "" {
+		return errors.New("-root and -floor or -approved, or both of them, are required")
 	}
 	root, sha256, err := c.readRoot(*rootFile, *key)
 	if err != nil {
 		return err
 	}
-	behind, err := checkApproved(root.Seq, sha256, *floorPath, *approved)
+	behind, err := checkApproved(floor{Seq: root.Seq, SHA256: sha256}, *floorPath, *approved)
 	if err != nil {
 		return err
 	}
@@ -86,21 +86,26 @@ func (c command) readRoot(file, key string) (trustdoc.Root, string, error) {
 }
 
 // checkApproved wants a root a reviewer has approved. That the catalog's key signed it does not say
-// so: it signed last year's as well. behind is that the floor in Git is not this root yet.
-func checkApproved(seq int64, sha256, floorPath, approved string) (behind bool, err error) {
+// so: it signed last year's as well, and a run that approved one can be started again when a newer
+// one is out, hence the floor next to approved. behind is that the floor in Git is not this root yet.
+func checkApproved(root floor, floorPath, approved string) (behind bool, err error) {
+	check := floor.check
 	if approved != "" {
 		want, err := parseApproved(approved)
 		if err != nil {
 			return false, err
 		}
-		if want != (floor{Seq: seq, SHA256: sha256}) {
-			return false, fmt.Errorf("the root has seq %d and sha256 %s, and another one was approved: %s", seq, sha256, approved)
+		if want != root {
+			return false, fmt.Errorf("the root has seq %d and sha256 %s, and another one was approved: %s", root.Seq, root.SHA256, approved)
 		}
-		return false, nil
+		if floorPath == "" {
+			return false, nil
+		}
+		check = floor.checkOwn
 	}
 	f, err := readFloor(floorPath)
 	if err != nil {
 		return false, err
 	}
-	return seq > f.Seq, f.check(seq, sha256)
+	return root.Seq > f.Seq, check(f, root)
 }

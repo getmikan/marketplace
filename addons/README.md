@@ -45,7 +45,8 @@ changes, and when the root has less than 60 days left:
 - `revoked.v3.json` takes back a version, a whole addon (`refs`) or a key, and sets the oldest
   version that may run (`min_safe`). An addon that is published goes away only by a line in
   `refs`: servers stop what is gone from the root. A key that is revoked hands its place to no
-  other: servers then wait for a mikan with the new key of getmikan in it.
+  other: servers then wait for a mikan with the new key of getmikan in it, and stop what the old
+  one signed. So its revocation comes with, or after, a version of every addon under the new key.
 
   ```json
   {

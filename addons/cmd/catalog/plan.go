@@ -91,7 +91,7 @@ func (c command) previous(t tree, dir, key string, first bool) (*trustdoc.Set, e
 	if first {
 		return nil, errors.New("-first: the last release has a catalog of v3 already")
 	}
-	if err := t.floor.check(prev.Root.Seq, prev.RootSHA256); err != nil {
+	if err := t.floor.check(floor{Seq: prev.Root.Seq, SHA256: prev.RootSHA256}); err != nil {
 		return nil, fmt.Errorf("the last release: %w", err)
 	}
 	return prev, nil
