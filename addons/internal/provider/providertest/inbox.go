@@ -95,8 +95,24 @@ type Notification struct {
 }
 
 // Notify hands a notification to the adapter by payment.webhook as the panel does: without the headers
-// of the connection, and with the name of the secret in place of a header that has its value.
+// of the connection, and with the name of the secret in place of a header that has its value. While a
+// secret has no value to compare the headers with, the adapter gets no notification: the provider is told
+// to send it again.
 func (p *Panel) Notify(ctx context.Context, n Notification) (json.RawMessage, error) {
+	p.mu.Lock()
+	saved := p.saved.clone()
+	p.mu.Unlock()
+	for _, name := range slices.Sorted(maps.Keys(p.manifest.Secrets)) {
+		if p.usable(name, saved) != nil {
+			return nil, p.contract.panelFailure(codeUnavailable, fmt.Errorf("a notification waits until the secret %s is entered", name))
+		}
+	}
+	return p.HandOver(ctx, n)
+}
+
+// HandOver is Notify whatever has become of the secrets: the notification was in the adapter's hands when
+// the panel lost one.
+func (p *Panel) HandOver(ctx context.Context, n Notification) (json.RawMessage, error) {
 	p.mu.Lock()
 	secrets := maps.Clone(p.saved.secrets)
 	p.mu.Unlock()
@@ -106,28 +122,42 @@ func (p *Panel) Notify(ctx context.Context, n Notification) (json.RawMessage, er
 }
 
 func (p *Panel) passed(given http.Header, secrets map[string]string) (map[string][]string, map[string]string) {
-	rules := p.contract.point.Webhook.Headers
-	dropped := slices.Clone(rules.Dropped)
-	for _, secret := range p.manifest.Secrets {
-		if secret.Inject != nil && secret.Inject.Header != "" {
-			dropped = append(dropped, secret.Inject.Header)
-		}
-	}
 	headers, held := map[string][]string{}, map[string]string{}
 	for name, values := range given {
 		name = http.CanonicalHeaderKey(name)
+		if p.contract.drops(name) { // whatever is in it
+			continue
+		}
 		for secret, value := range secrets {
 			if value != "" && slices.Contains(values, value) {
 				held[name] = secret
 			}
 		}
-		same := func(other string) bool { return strings.EqualFold(name, other) }
-		starts := func(prefix string) bool { return strings.HasPrefix(strings.ToLower(name), strings.ToLower(prefix)) }
-		if held[name] == "" && !slices.ContainsFunc(dropped, same) && !slices.ContainsFunc(rules.DroppedPrefixes, starts) {
+		if held[name] == "" && !p.takesSecret(name) {
 			headers[name] = values
 		}
 	}
 	return headers, held
+}
+
+// drops tells a header of the connection or of a proxy, which no adapter gets.
+func (c *contract) drops(header string) bool {
+	rules := c.point.Webhook.Headers
+	return slices.ContainsFunc(rules.Dropped, func(name string) bool { return strings.EqualFold(header, name) }) ||
+		slices.ContainsFunc(rules.DroppedPrefixes, func(prefix string) bool {
+			return strings.HasPrefix(strings.ToLower(header), strings.ToLower(prefix))
+		})
+}
+
+// takesSecret tells a header the manifest has a secret in: what came there and is not the value of a
+// secret may be the one the admin has yet to enter.
+func (p *Panel) takesSecret(header string) bool {
+	for _, secret := range p.manifest.Secrets {
+		if secret.Inject != nil && strings.EqualFold(header, secret.Inject.Header) {
+			return true
+		}
+	}
+	return false
 }
 
 func (p *Panel) do(ctx context.Context, kind string, body any, values form, draft bool) (json.RawMessage, error) {

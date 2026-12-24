@@ -1,0 +1,6 @@
+# Only what the image is made of.
+*
+!go.mod
+!go.sum
+!cmd/fakeproviders
+**/*_test.go
