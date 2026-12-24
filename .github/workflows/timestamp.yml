@@ -1,0 +1,111 @@
+name: timestamp
+
+# Signs the freshness of the catalog of protocol v3 anew every day. It holds for seven days, and a
+# server that has none in force installs and updates nothing: a week of failures here stops the
+# catalog everywhere. Until v3 is published (first_v3 of release.yml) a run does nothing and is green.
+#
+# The key is online and has no reviewer, so what it signs is held to addons/root-floor.v3.json of
+# the main branch: a root below that floor is an old one somebody has put back, and nothing of the
+# release is touched then.
+on:
+  schedule:
+    - cron: "41 4 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  # Apart from the job sign, for a job that names an environment makes it when there is none.
+  look:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      v3: ${{ steps.look.outputs.v3 }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      # A floor in Git and no root in the last release is for the job sign to fail on.
+      - id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          files="$(gh release view --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')"
+          floor="$(jq .seq addons/root-floor.v3.json)"
+          v3=true
+          if ! grep -qx 'index\.v3\.json' <<< "$files" && [ "$floor" = 0 ]; then
+            v3=false
+            echo "::notice::the catalog of protocol v3 is not published yet: nothing to sign"
+          fi
+          echo "v3=$v3" >> "$GITHUB_OUTPUT"
+
+  sign:
+    needs: look
+    if: needs.look.outputs.v3 == 'true'
+    runs-on: ubuntu-24.04
+    # MARKETPLACE_TIMESTAMP_KEY is a secret of this environment, which deploys from main only. The
+    # job timestamp of release.yml stands in the same queue.
+    environment: catalog-timestamp
+    concurrency:
+      group: catalog-timestamp
+      cancel-in-progress: false
+    permissions:
+      contents: write # replaces the freshness in the last release
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: addons/go.mod
+          cache: false
+      - run: go -C addons build -o "$RUNNER_TEMP/catalog" ./cmd/catalog
+      - id: root
+        name: Read the root of the last release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)"
+          mkdir release
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir release --pattern index.v3.json --pattern index.v3.json.sig
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      - name: Sign its freshness
+        env:
+          MARKETPLACE_TIMESTAMP_KEY: ${{ secrets.MARKETPLACE_TIMESTAMP_KEY }}
+        run: |
+          "$RUNNER_TEMP/catalog" timestamp -root release/index.v3.json -floor addons/root-floor.v3.json -out fresh > freshness.json
+          cat freshness.json
+      - name: Publish and verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.root.outputs.tag }}
+        run: |
+          gh release upload "$TAG" fresh/* --repo "$GITHUB_REPOSITORY" --clobber
+          mkdir published
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir published
+          "$RUNNER_TEMP/catalog" verify published
+      # After the freshness is out: this is to be seen while there is time, and must not shorten it.
+      - name: The end of the root and its floor
+        run: |
+          if [ "$(jq .floor_behind freshness.json)" = true ]; then
+            echo "::warning::addons/root-floor.v3.json is behind the root that is published, put this line there: $(jq -c '{seq: .root_seq, sha256: .root_sha256}' freshness.json)"
+          fi
+          if [ "$(jq .root_days freshness.json)" -lt 30 ]; then
+            echo "::error::the root of the catalog ends at $(jq -r .root_expires freshness.json): run the workflow release and approve it"
+            exit 1
+          fi
+
+  # GitHub switches the schedule of a public repository off after 60 days without activity, unless
+  # somebody switches it on again. A run whose signing failed does so too.
+  keep:
+    needs: [look, sign]
+    if: ${{ !cancelled() && needs.look.outputs.v3 == 'true' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: write # enables this workflow
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method PUT "repos/$GITHUB_REPOSITORY/actions/workflows/timestamp.yml/enable"

@@ -159,6 +159,76 @@ func TestPlanRefuses(t *testing.T) {
 	refused(t, "-first once more", err, "already")
 }
 
+// TestPlanSinceTheBuild: an adapter is compared with the commit it was built from, whatever has been
+// released since, and the bot, whose commit is of another repository, with the last tag.
+func TestPlanSinceTheBuild(t *testing.T) {
+	w := released(t)
+	w.bases = nil
+	if _, err := w.plan(); err != nil {
+		t.Fatal(err)
+	}
+	slices.Sort(w.bases)
+	if want := []string{testCommit, "catalog-1"}; !slices.Equal(w.bases, want) {
+		t.Errorf("changes since %q, want %q", w.bases, want)
+	}
+}
+
+// TestCopy: a release in which nothing of v3 changes has the bytes of the last one, whatever state
+// addons/ is in, and the freshness is left to the next job.
+func TestCopy(t *testing.T) {
+	w := released(t)
+	last := w.files(w.prev)
+	for _, name := range []string{trustdoc.TimestampFile, trustdoc.TimestampFile + trustdoc.SigSuffix} {
+		if last[name] == nil {
+			t.Fatalf("the last release has no %s", name)
+		}
+		delete(last, name)
+	}
+	stray := filepath.Join(w.prev, trustdoc.VersionFile(strings.Repeat("a", 64)))
+	if err := os.WriteFile(stray, []byte("{}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	w.write("payments/yookassa/"+trustdoc.ManifestFile, "no manifest")
+	want := floor{Seq: 1, SHA256: trustdoc.SHA256(last[trustdoc.RootFile])}
+	for _, line := range []string{fmt.Sprintf(`{"seq": 1, "sha256": %q}`, want.SHA256), `{"seq": 0, "sha256": ""}`} {
+		w.write(floorFile, line)
+		if root, err := w.carry(); err != nil || root != want {
+			t.Errorf("floor %s: root %+v, %v", line, root, err)
+		} else if !maps.EqualFunc(w.files(w.dist), last, bytes.Equal) {
+			t.Errorf("floor %s: the files are not those of the last release", line)
+		}
+	}
+}
+
+func TestCopyRefuses(t *testing.T) {
+	for name, c := range map[string]struct {
+		change func(*world)
+		want   string
+	}{
+		"nothing to copy":        {func(w *world) { w.prev = w.t.TempDir() }, "has no catalog of v3"},
+		"a root below the floor": {func(w *world) { w.write(floorFile, `{"seq": 2, "sha256": "`+strings.Repeat("a", 64)+`"}`) }, "an old one put back"},
+		"a second root nobody put into the floor": {func(w *world) {
+			w.adapter("yookassa", "3.0.1")
+			w.release()
+			w.write(floorFile, `{"seq": 0, "sha256": ""}`)
+		}, "names no root yet"},
+		"a file that is missing": {func(w *world) {
+			doc := w.set().Addons["getmikan/yookassa"]
+			if err := os.Remove(filepath.Join(w.prev, trustdoc.VersionFile(doc.Newest().ManifestSHA256))); err != nil {
+				w.t.Fatal(err)
+			}
+		}, "is missing"},
+	} {
+		w := released(t)
+		c.change(w)
+		_, err := w.carry()
+		refused(t, name, err, c.want)
+	}
+	w := newWorld(t)
+	_, err := w.carry()
+	refused(t, "a catalog that never came out", err, "has no catalog of v3")
+}
+
 // TestReadTreeRefuses: a package that no build could publish.
 func TestReadTreeRefuses(t *testing.T) {
 	const image = "ghcr.io/getmikan/adapter-yookassa"

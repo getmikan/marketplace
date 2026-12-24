@@ -157,6 +157,10 @@ func (s *Set) CheckOnly(files Files) error {
 	return nil
 }
 
+// Files are the files of the chain: all of the release but the freshness, and nothing that only lay
+// next to them.
+func (s *Set) Files() Files { return maps.Clone(s.files) }
+
 // Signed is the signed manifest of a version of the set.
 func (s *Set) Signed(v Version) Signed {
 	name := VersionFile(v.ManifestSHA256)
