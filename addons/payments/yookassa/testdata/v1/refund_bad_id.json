@@ -1,20 +1,15 @@
 {
   "name": "refund_bad_id",
+  "op": "refund",
   "settings": {
     "shop_id": "123456"
   },
   "secrets": {
     "secret_key": "live_ykSECRETvalue000"
   },
-  "op": "refund",
   "body": {
-    "amount": {
-      "minor": 19900,
-      "currency": "RUB",
-      "exp": 2
-    },
-    "external_id": "../me",
-    "idempotency_key": "mikan-refund-4217"
+    "amount": 19900,
+    "external_id": "../me"
   },
   "provider": [],
   "v1": {

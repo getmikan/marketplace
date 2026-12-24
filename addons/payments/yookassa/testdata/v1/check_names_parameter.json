@@ -1,12 +1,12 @@
 {
   "name": "check_names_parameter",
+  "op": "check",
   "settings": {
     "shop_id": "123456"
   },
   "secrets": {
     "secret_key": "live_ykSECRETvalue000"
   },
-  "op": "check",
   "body": {},
   "provider": [
     {
@@ -16,7 +16,6 @@
         "Authorization": "Basic MTIzNDU2OmxpdmVfeWtTRUNSRVR2YWx1ZTAwMA==",
         "Content-Type": "application/json"
       },
-      "body": "",
       "answer": {
         "status": 400,
         "headers": {

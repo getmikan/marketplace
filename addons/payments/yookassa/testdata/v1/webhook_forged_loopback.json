@@ -1,21 +1,20 @@
 {
   "name": "webhook_forged_loopback",
+  "op": "webhook",
   "settings": {
     "shop_id": "123456"
   },
   "secrets": {
     "secret_key": "live_ykSECRETvalue000"
   },
-  "op": "webhook",
   "body": {
-    "body_base64": "eyJ0eXBlIjoibm90aWZpY2F0aW9uIiwiZXZlbnQiOiJwYXltZW50LnN1Y2NlZWRlZCIsIm9iamVjdCI6eyJpZCI6IjJmMWMwMDAwLTAwMGYtNTAwMC04MDAwLTAwMDAwMDAwMDAwMSIsInN0YXR1cyI6InN1Y2NlZWRlZCJ9fQ==",
+    "body": "eyJ0eXBlIjoibm90aWZpY2F0aW9uIiwiZXZlbnQiOiJwYXltZW50LnN1Y2NlZWRlZCIsIm9iamVjdCI6eyJpZCI6IjJmMWMwMDAwLTAwMGYtNTAwMC04MDAwLTAwMDAwMDAwMDAwMSIsInN0YXR1cyI6InN1Y2NlZWRlZCJ9fQ==",
     "headers": {
       "Content-Type": [
         "application/json"
       ]
     },
-    "remote_ip": "127.0.0.1",
-    "secret_headers": {}
+    "remote_ip": "127.0.0.1"
   },
   "provider": [],
   "v1": {

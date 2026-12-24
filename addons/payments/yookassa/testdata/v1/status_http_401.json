@@ -1,12 +1,12 @@
 {
   "name": "status_http_401",
+  "op": "status",
   "settings": {
     "shop_id": "123456"
   },
   "secrets": {
     "secret_key": "live_ykSECRETvalue000"
   },
-  "op": "status",
   "body": {
     "external_id": "2f1c0000-000f-5000-8000-000000000001"
   },
@@ -18,7 +18,6 @@
         "Authorization": "Basic MTIzNDU2OmxpdmVfeWtTRUNSRVR2YWx1ZTAwMA==",
         "Content-Type": "application/json"
       },
-      "body": "",
       "answer": {
         "status": 401,
         "headers": {

@@ -1,21 +1,20 @@
 {
   "name": "webhook_no_payment",
+  "op": "webhook",
   "settings": {
     "shop_id": "123456"
   },
   "secrets": {
     "secret_key": "live_ykSECRETvalue000"
   },
-  "op": "webhook",
   "body": {
-    "body_base64": "eyJ0eXBlIjoibm90aWZpY2F0aW9uIiwiZXZlbnQiOiJwYXltZW50LnN1Y2NlZWRlZCIsIm9iamVjdCI6e319",
+    "body": "eyJ0eXBlIjoibm90aWZpY2F0aW9uIiwiZXZlbnQiOiJwYXltZW50LnN1Y2NlZWRlZCIsIm9iamVjdCI6e319",
     "headers": {
       "Content-Type": [
         "application/json"
       ]
     },
-    "remote_ip": "185.71.76.10",
-    "secret_headers": {}
+    "remote_ip": "185.71.76.10"
   },
   "provider": [],
   "v1": {

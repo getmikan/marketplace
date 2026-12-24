@@ -46,7 +46,7 @@ func goldenScenarios() []scenario {
 	}
 	check := step{op: "check", body: map[string]any{}}
 	vat := map[string]any{"shop_id": shopID, "receipt_vat_code": "6"}
-	order := map[string]any{"payment_id": 4217, "idempotency_key": "mikan-4217", "amount": money{19900, "RUB", 2}, "description": "VPN · Месяц",
+	order := map[string]any{"payment_id": 4217, "idempotency_key": "mikan-4217", "amount": 19900, "currency": "RUB", "description": "VPN · Месяц",
 		"return_url": "https://panel.example.com/tg", "webhook_url": "https://panel.example.com/s9Hj/pay/addon/yookassa/tok"}
 	invoice := func(body map[string]any, answers ...answer) step {
 		return step{op: "invoice", body: body, answers: answers}
@@ -56,11 +56,11 @@ func goldenScenarios() []scenario {
 		return step{op: "status", body: map[string]any{"external_id": id}, answers: answers}
 	}
 	webhook := func(ip, body string) step {
-		return step{op: "webhook", body: notification(ip, body, map[string][]string{"Content-Type": {"application/json"}}, nil)}
+		return step{op: "webhook", body: notification(ip, body, map[string][]string{"Content-Type": {"application/json"}})}
 	}
 	paid := `{"type":"notification","event":"payment.succeeded","object":{"id":"` + goldenPayment + `","status":"succeeded"}}`
 	refund := func(id string, minor int64, answers ...answer) step {
-		return step{op: "refund", answers: answers, body: map[string]any{"external_id": id, "amount": money{minor, "RUB", 2}, "idempotency_key": "mikan-refund-4217"}}
+		return step{op: "refund", answers: answers, body: map[string]any{"external_id": id, "amount": minor}}
 	}
 	succeeded := goldenPaid("succeeded", "199.00", "RUB")
 	refunded := func(status string) answer { return reply(http.StatusOK, `{"id":"rf-1","status":"`+status+`"}`) }
@@ -75,7 +75,7 @@ func goldenScenarios() []scenario {
 			reply(http.StatusBadRequest, `{"type":"error","code":"Not a code","parameter":"no parameter"}`)}}},
 
 		{name: "invoice", step: invoice(order, opened)},
-		{name: "invoice_kopecks", step: invoice(with(order, "amount", money{50, "RUB", 2}), goldenPaid("pending", "0.50", "RUB"))},
+		{name: "invoice_kopecks", step: invoice(with(order, "amount", 50), goldenPaid("pending", "0.50", "RUB"))},
 		{name: "invoice_no_description", step: invoice(with(order, "description", ""), opened)},
 		{name: "invoice_long_description", step: invoice(with(order, "description", strings.Repeat("Месяц <1&2> ", 20)), opened)},
 		{name: "invoice_receipt", settings: vat, step: invoice(with(order, "receipt_email", "buyer@example.com"), opened)},
@@ -86,8 +86,8 @@ func goldenScenarios() []scenario {
 		{name: "invoice_receipt_required", step: invoice(order,
 			reply(http.StatusBadRequest, `{"type":"error","code":"invalid_request","parameter":"receipt","description":"Receipt is missing"}`))},
 		{name: "invoice_no_return_url", step: invoice(with(order, "return_url", ""))},
-		{name: "invoice_other_currency", step: invoice(with(order, "amount", money{19900, "USD", 2}))},
-		{name: "invoice_no_amount", step: invoice(with(order, "amount", money{0, "RUB", 2}))},
+		{name: "invoice_other_currency", step: invoice(with(order, "currency", "USD"))},
+		{name: "invoice_no_amount", step: invoice(with(order, "amount", 0))},
 		{name: "invoice_no_link", step: invoice(order, reply(http.StatusOK, `{"id":"`+goldenPayment+`","status":"pending"}`))},
 
 		{name: "status_pending", step: status(goldenPayment, opened)},

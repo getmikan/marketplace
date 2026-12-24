@@ -1,21 +1,20 @@
 {
   "name": "webhook_not_json",
+  "op": "webhook",
   "settings": {
     "shop_id": "123456"
   },
   "secrets": {
     "secret_key": "live_ykSECRETvalue000"
   },
-  "op": "webhook",
   "body": {
-    "body_base64": "bm90IGpzb24=",
+    "body": "bm90IGpzb24=",
     "headers": {
       "Content-Type": [
         "application/json"
       ]
     },
-    "remote_ip": "185.71.76.10",
-    "secret_headers": {}
+    "remote_ip": "185.71.76.10"
   },
   "provider": [],
   "v1": {
