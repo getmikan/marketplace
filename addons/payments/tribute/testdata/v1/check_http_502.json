@@ -1,0 +1,33 @@
+{
+  "name": "check_http_502",
+  "op": "check",
+  "settings": {},
+  "secrets": {
+    "api_key": "trb_KEY-for-tests_7f3a9c"
+  },
+  "body": {},
+  "provider": [
+    {
+      "method": "GET",
+      "url": "https://tribute.tg/api/v1/products?page=1&size=100&type=digital",
+      "headers": {
+        "Accept": "application/json",
+        "Api-Key": "trb_KEY-for-tests_7f3a9c"
+      },
+      "answer": {
+        "status": 502,
+        "headers": {
+          "Content-Type": "text/html"
+        },
+        "body": "<html>Bad Gateway</html>"
+      }
+    }
+  ],
+  "v1": {
+    "status": 502,
+    "body": {
+      "code": "provider_unavailable",
+      "message": "Tribute answered HTTP 502"
+    }
+  }
+}

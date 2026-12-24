@@ -1,0 +1,28 @@
+{
+  "name": "webhook_list",
+  "op": "webhook",
+  "settings": {},
+  "secrets": {
+    "api_key": "trb_KEY-for-tests_7f3a9c"
+  },
+  "body": {
+    "body": "WzEsMl0=",
+    "headers": {
+      "Content-Type": [
+        "application/json"
+      ],
+      "Trbt-Signature": [
+        "44d402079e45926d5973dcc674e61ec9f071f22c89f3ef1766f45beb7163ce92"
+      ]
+    },
+    "remote_ip": "203.0.113.7"
+  },
+  "provider": [],
+  "v1": {
+    "status": 400,
+    "body": {
+      "code": "bad_request",
+      "message": "not a Tribute webhook"
+    }
+  }
+}

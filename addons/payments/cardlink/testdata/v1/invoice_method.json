@@ -1,0 +1,46 @@
+{
+  "name": "invoice_method",
+  "op": "invoice",
+  "settings": {
+    "method": "SBP",
+    "shop_id": "LXZv3R7Q8B"
+  },
+  "secrets": {
+    "api_token": "72|golden-cardlink-token-for-tests"
+  },
+  "body": {
+    "amount": 19900,
+    "currency": "RUB",
+    "description": "VPN · Месяц",
+    "idempotency_key": "mikan-4217",
+    "payment_id": 4217,
+    "return_url": "https://panel.example.com/tg",
+    "webhook_url": "https://panel.example.com/s9Hj/pay/addon/cardlink/tok"
+  },
+  "provider": [
+    {
+      "method": "POST",
+      "url": "https://cardlink.link/api/v1/bill/create",
+      "headers": {
+        "Accept": "application/json",
+        "Authorization": "Bearer 72|golden-cardlink-token-for-tests",
+        "Content-Type": "application/x-www-form-urlencoded"
+      },
+      "body": "amount=199.00&currency_in=RUB&description=VPN+%C2%B7+%D0%9C%D0%B5%D1%81%D1%8F%D1%86&fail_url=https%3A%2F%2Fpanel.example.com%2Ftg&order_id=mikan-4217&payment_method=SBP&return_url=https%3A%2F%2Fpanel.example.com%2Ftg&shop_id=LXZv3R7Q8B&success_url=https%3A%2F%2Fpanel.example.com%2Ftg&ttl=86400&type=normal",
+      "answer": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": "{\"success\":\"true\",\"link_url\":\"https://cardlink.link/link/GkLWvKx3\",\"link_page_url\":\"https://cardlink.link/transfer/GkLWvKx3\",\"bill_id\":\"GkLWvKx3\"}"
+      }
+    }
+  ],
+  "v1": {
+    "status": 200,
+    "body": {
+      "external_id": "GkLWvKx3",
+      "pay_url": "https://cardlink.link/transfer/GkLWvKx3"
+    }
+  }
+}

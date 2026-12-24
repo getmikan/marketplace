@@ -1,0 +1,45 @@
+{
+  "name": "invoice_http_422",
+  "op": "invoice",
+  "settings": {
+    "merchant_id": "1a021d91-9b26-4762-b303-5d4aac74e921"
+  },
+  "secrets": {
+    "secret": "platega-secret-value"
+  },
+  "body": {
+    "amount": 19900,
+    "currency": "RUB",
+    "description": "VPN · Месяц",
+    "idempotency_key": "mikan-4217",
+    "payment_id": 4217,
+    "return_url": "https://panel.example.com/tg",
+    "webhook_url": "https://panel.example.com/s9Hj/pay/addon/platega/tok"
+  },
+  "provider": [
+    {
+      "method": "POST",
+      "url": "https://app.platega.io/v2/transaction/process",
+      "headers": {
+        "Content-Type": "application/json",
+        "X-Merchantid": "1a021d91-9b26-4762-b303-5d4aac74e921",
+        "X-Secret": "platega-secret-value"
+      },
+      "body": "{\"description\":\"VPN · Месяц\",\"failedUrl\":\"https://panel.example.com/tg\",\"orderId\":\"mikan-4217\",\"payload\":\"mikan-4217\",\"paymentDetails\":{\"amount\":199.00,\"currency\":\"RUB\"},\"return\":\"https://panel.example.com/tg\"}",
+      "answer": {
+        "status": 422,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": "{\"message\":\"in words\"}"
+      }
+    }
+  ],
+  "v1": {
+    "status": 422,
+    "body": {
+      "code": "platega_http_422",
+      "message": "Platega refused the request (HTTP 422)"
+    }
+  }
+}

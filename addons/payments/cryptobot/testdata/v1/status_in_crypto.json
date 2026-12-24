@@ -1,0 +1,36 @@
+{
+  "name": "status_in_crypto",
+  "op": "status",
+  "settings": {},
+  "secrets": {
+    "token": "12345:AAcryptoTOKENvalue"
+  },
+  "body": {
+    "external_id": "7"
+  },
+  "provider": [
+    {
+      "method": "POST",
+      "url": "https://pay.crypt.bot/api/getInvoices",
+      "headers": {
+        "Content-Type": "application/json",
+        "Crypto-Pay-Api-Token": "12345:AAcryptoTOKENvalue"
+      },
+      "body": "{\"invoice_ids\":\"7\"}",
+      "answer": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": "{\"ok\":true,\"result\":{\"items\":[{\"invoice_id\":7,\"currency_type\":\"crypto\",\"asset\":\"TON\",\"amount\":\"1.5\",\"status\":\"paid\"}]}}"
+      }
+    }
+  ],
+  "v1": {
+    "status": 502,
+    "body": {
+      "code": "provider_unavailable",
+      "message": "CryptoBot gave an invoice without a fiat amount"
+    }
+  }
+}

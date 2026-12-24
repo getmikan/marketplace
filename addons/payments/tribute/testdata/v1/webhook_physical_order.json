@@ -1,0 +1,25 @@
+{
+  "name": "webhook_physical_order",
+  "op": "webhook",
+  "settings": {},
+  "secrets": {
+    "api_key": "trb_KEY-for-tests_7f3a9c"
+  },
+  "body": {
+    "body": "eyJuYW1lIjoicGh5c2ljYWxfb3JkZXJfY3JlYXRlZCIsInBheWxvYWQiOnsib3JkZXJfaWQiOjMsInRvdGFsIjoxOTkwMCwiY3VycmVuY3kiOiJydWIiLCJ0ZWxlZ3JhbV91c2VyX2lkIjo3MDEyMzQ1Njc4fX0=",
+    "headers": {
+      "Content-Type": [
+        "application/json"
+      ],
+      "Trbt-Signature": [
+        "4cc87d8c95961850f1c25d64328f257ffdc49b996de47c36635937c64a33dbd3"
+      ]
+    },
+    "remote_ip": "203.0.113.7"
+  },
+  "provider": [],
+  "v1": {
+    "status": 200,
+    "body": {}
+  }
+}

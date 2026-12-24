@@ -1,0 +1,34 @@
+{
+  "name": "check_http_403",
+  "op": "check",
+  "settings": {},
+  "secrets": {
+    "token": "12345:AAcryptoTOKENvalue"
+  },
+  "body": {},
+  "provider": [
+    {
+      "method": "POST",
+      "url": "https://pay.crypt.bot/api/getMe",
+      "headers": {
+        "Content-Type": "application/json",
+        "Crypto-Pay-Api-Token": "12345:AAcryptoTOKENvalue"
+      },
+      "body": "{}",
+      "answer": {
+        "status": 403,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": "{\"ok\":false,\"error\":{\"code\":403,\"name\":\"METHOD_DISABLED\"}}"
+      }
+    }
+  ],
+  "v1": {
+    "status": 422,
+    "body": {
+      "code": "cryptobot_method_disabled",
+      "message": "CryptoBot refused the request (HTTP 403, METHOD_DISABLED)"
+    }
+  }
+}

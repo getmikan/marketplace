@@ -1,0 +1,32 @@
+{
+  "name": "webhook_expired",
+  "op": "webhook",
+  "settings": {},
+  "secrets": {
+    "api_key": "rpk_live_abc123def456",
+    "signing_secret": "whsec_signing_secret_value"
+  },
+  "body": {
+    "body": "eyJldmVudF90eXBlIjoicGF5bWVudC5leHBpcmVkIiwicGF5bWVudF9pZCI6InBheV9hMWIyYzNkNC1lNWY2LTc4OTAtYWJjZC1lZjEyMzQ1Njc4OTAiLCJvcmRlcl9pZCI6Im1pa2FuLTQyMTciLCJzdGF0dXMiOiJwYWlkIiwiYW1vdW50IjoiMTk5LjAwIiwiY3VycmVuY3kiOiJSVUIifQ==",
+    "headers": {
+      "Content-Type": [
+        "application/json"
+      ],
+      "X-Signature": [
+        "0c1bddfc792d0e80b15e87eb9e9516a736464210858a43c4ab0869c3b5d7591b"
+      ],
+      "X-Timestamp": [
+        "1767225600"
+      ]
+    },
+    "remote_ip": "203.0.113.5"
+  },
+  "provider": [],
+  "ignore": [
+    "X-Nonce"
+  ],
+  "v1": {
+    "status": 200,
+    "body": {}
+  }
+}

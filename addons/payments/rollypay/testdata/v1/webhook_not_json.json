@@ -1,0 +1,35 @@
+{
+  "name": "webhook_not_json",
+  "op": "webhook",
+  "settings": {},
+  "secrets": {
+    "api_key": "rpk_live_abc123def456",
+    "signing_secret": "whsec_signing_secret_value"
+  },
+  "body": {
+    "body": "bm90IGpzb24=",
+    "headers": {
+      "Content-Type": [
+        "application/json"
+      ],
+      "X-Signature": [
+        "8d4f44b5192458750b66ebab4219232c9b1e5bcf0eec5afc571a54ed7b730f9c"
+      ],
+      "X-Timestamp": [
+        "1767225600"
+      ]
+    },
+    "remote_ip": "203.0.113.5"
+  },
+  "provider": [],
+  "ignore": [
+    "X-Nonce"
+  ],
+  "v1": {
+    "status": 400,
+    "body": {
+      "code": "bad_request",
+      "message": "not a RollyPay event"
+    }
+  }
+}

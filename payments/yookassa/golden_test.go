@@ -22,7 +22,7 @@ func goldenProvider(m catalog.Manifest, hc *http.Client, _ *slog.Logger, _ func(
 	return &yooKassa{api: "https://api.yookassa.ru/v3", hc: hc, manifest: m}
 }
 
-func goldenPaid(status, value, currency string) answer {
+func paymentAnswer(status, value, currency string) answer {
 	return reply(http.StatusOK, `{"id":"`+goldenPayment+`","status":"`+status+`","amount":{"value":"`+value+`","currency":"`+currency+`"},`+
 		`"confirmation":{"type":"redirect","confirmation_url":"https://yoomoney.ru/checkout/payments/v2/contract?orderId=`+goldenPayment+`"},`+
 		`"created_at":"2026-12-24T10:00:00.000Z","paid":false,"refundable":false,"test":false}`)
@@ -51,7 +51,7 @@ func goldenScenarios() []scenario {
 	invoice := func(body map[string]any, answers ...answer) step {
 		return step{op: "invoice", body: body, answers: answers}
 	}
-	opened := goldenPaid("pending", "199.00", "RUB")
+	opened := paymentAnswer("pending", "199.00", "RUB")
 	status := func(id string, answers ...answer) step {
 		return step{op: "status", body: map[string]any{"external_id": id}, answers: answers}
 	}
@@ -62,7 +62,7 @@ func goldenScenarios() []scenario {
 	refund := func(id string, minor int64, answers ...answer) step {
 		return step{op: "refund", answers: answers, body: map[string]any{"external_id": id, "amount": minor}}
 	}
-	succeeded := goldenPaid("succeeded", "199.00", "RUB")
+	succeeded := paymentAnswer("succeeded", "199.00", "RUB")
 	refunded := func(status string) answer { return reply(http.StatusOK, `{"id":"rf-1","status":"`+status+`"}`) }
 
 	all := []scenario{
@@ -75,7 +75,7 @@ func goldenScenarios() []scenario {
 			reply(http.StatusBadRequest, `{"type":"error","code":"Not a code","parameter":"no parameter"}`)}}},
 
 		{name: "invoice", step: invoice(order, opened)},
-		{name: "invoice_kopecks", step: invoice(with(order, "amount", 50), goldenPaid("pending", "0.50", "RUB"))},
+		{name: "invoice_kopecks", step: invoice(with(order, "amount", 50), paymentAnswer("pending", "0.50", "RUB"))},
 		{name: "invoice_no_description", step: invoice(with(order, "description", ""), opened)},
 		{name: "invoice_long_description", step: invoice(with(order, "description", strings.Repeat("Месяц <1&2> ", 20)), opened)},
 		{name: "invoice_receipt", settings: vat, step: invoice(with(order, "receipt_email", "buyer@example.com"), opened)},
@@ -91,12 +91,12 @@ func goldenScenarios() []scenario {
 		{name: "invoice_no_link", step: invoice(order, reply(http.StatusOK, `{"id":"`+goldenPayment+`","status":"pending"}`))},
 
 		{name: "status_pending", step: status(goldenPayment, opened)},
-		{name: "status_waiting_for_capture", step: status(goldenPayment, goldenPaid("waiting_for_capture", "199.00", "RUB"))},
+		{name: "status_waiting_for_capture", step: status(goldenPayment, paymentAnswer("waiting_for_capture", "199.00", "RUB"))},
 		{name: "status_succeeded", step: status(goldenPayment, succeeded)},
-		{name: "status_canceled", step: status(goldenPayment, goldenPaid("canceled", "199.00", "RUB"))},
-		{name: "status_unknown_word", step: status(goldenPayment, goldenPaid("new_word", "199.00", "RUB"))},
-		{name: "status_fraction_of_kopeck", step: status(goldenPayment, goldenPaid("succeeded", "199.999", "RUB"))},
-		{name: "status_no_currency", step: status(goldenPayment, goldenPaid("succeeded", "199.00", ""))},
+		{name: "status_canceled", step: status(goldenPayment, paymentAnswer("canceled", "199.00", "RUB"))},
+		{name: "status_unknown_word", step: status(goldenPayment, paymentAnswer("new_word", "199.00", "RUB"))},
+		{name: "status_fraction_of_kopeck", step: status(goldenPayment, paymentAnswer("succeeded", "199.999", "RUB"))},
+		{name: "status_no_currency", step: status(goldenPayment, paymentAnswer("succeeded", "199.00", ""))},
 		{name: "status_another_payment", step: status("2f1c0000-000f-5000-8000-000000000002", succeeded)},
 		{name: "status_bad_id", step: status("../me")},
 		{name: "status_no_id", step: status("")},

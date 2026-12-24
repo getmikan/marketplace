@@ -1,0 +1,34 @@
+{
+  "name": "check_unauthorized_by_name",
+  "op": "check",
+  "settings": {},
+  "secrets": {
+    "token": "12345:AAcryptoTOKENvalue"
+  },
+  "body": {},
+  "provider": [
+    {
+      "method": "POST",
+      "url": "https://pay.crypt.bot/api/getMe",
+      "headers": {
+        "Content-Type": "application/json",
+        "Crypto-Pay-Api-Token": "12345:AAcryptoTOKENvalue"
+      },
+      "body": "{}",
+      "answer": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": "{\"ok\":false,\"error\":{\"code\":401,\"name\":\"UNAUTHORIZED\"}}"
+      }
+    }
+  ],
+  "v1": {
+    "status": 422,
+    "body": {
+      "code": "bad_credentials",
+      "message": "CryptoBot refused the API token"
+    }
+  }
+}

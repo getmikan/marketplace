@@ -1,0 +1,33 @@
+{
+  "name": "check_testnet",
+  "op": "check",
+  "settings": {
+    "testnet": true
+  },
+  "secrets": {
+    "token": "12345:AAcryptoTOKENvalue"
+  },
+  "body": {},
+  "provider": [
+    {
+      "method": "POST",
+      "url": "https://testnet-pay.crypt.bot/api/getMe",
+      "headers": {
+        "Content-Type": "application/json",
+        "Crypto-Pay-Api-Token": "12345:AAcryptoTOKENvalue"
+      },
+      "body": "{}",
+      "answer": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": "{\"ok\":true,\"result\":{\"app_id\":1,\"name\":\"mikan\",\"payment_processing_bot_username\":\"CryptoBot\"}}"
+      }
+    }
+  ],
+  "v1": {
+    "status": 200,
+    "body": {}
+  }
+}
