@@ -246,7 +246,6 @@ func TestAddressesOfYooKassa(t *testing.T) {
 func TestNotifications(t *testing.T) {
 	p := newPanel(t, answers())
 	const yooKassaIP, named, noInvoice = "185.71.76.10", `{"external_id":"` + paymentID + `"}`, `{}`
-	p.Reenter(secretKey) // no key is needed to know who sent a notification
 	for _, c := range []struct {
 		name, from, event string
 		header            http.Header
@@ -264,6 +263,7 @@ func TestNotifications(t *testing.T) {
 		}
 	}
 	// The panel asks for the status next, and without the key YooKassa sends the notification again.
+	p.Reenter(secretKey)
 	if got := outcome(p.Do(t.Context(), "payment.status", statusOf)); got != unavailable {
 		t.Errorf("the status without the key: %s, want %s", got, unavailable)
 	}
