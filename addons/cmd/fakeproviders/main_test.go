@@ -19,7 +19,7 @@ import (
 
 const (
 	yooShop, yooKey = "123456", "test_key-for-the-stand"
-	yooOrder        = `{"amount":{"value":"199.00","currency":"RUB"},"confirmation":{"type":"redirect","return_url":"https://panel.example.com/tg"},"metadata":{"mikan_payment_id":"4217"}}`
+	yooOrder        = `{"amount":{"value":"199.00","currency":"RUB"},"capture":true,"description":"VPN","confirmation":{"type":"redirect","return_url":"https://panel.example.com/tg"},"metadata":{"mikan_payment_id":"4217"}}`
 	yooPayments     = "https://api.yookassa.ru/v3/payments"
 	rollyKey        = "rpk_key-for-the-stand"
 )
@@ -67,7 +67,7 @@ func (s *stand) openYooKassa(notifyURL string) string {
 func (s *stand) askYooKassa(method, url, key, body string) (int, []byte, error) {
 	r := http.Request{Header: http.Header{}}
 	r.SetBasicAuth(yooShop, yooKey)
-	return s.ask(method, url, map[string]string{"Authorization": r.Header.Get("Authorization"), "Idempotence-Key": key}, body)
+	return s.ask(method, url, map[string]string{"Authorization": r.Header.Get("Authorization"), "Idempotence-Key": key, "Content-Type": typeJSON}, body)
 }
 
 // TestPaidAndTold is the way of a payment on a stand: paid with another sum, told of to a panel that
@@ -169,14 +169,14 @@ func TestRefundedOnce(t *testing.T) {
 		}
 		return status
 	}
-	if status := refund("first", "1.00"); status != http.StatusBadRequest {
+	if status := refund("early", "1.00"); status != http.StatusBadRequest {
 		t.Errorf("a refund of an unpaid payment: %d", status)
 	}
 	s.must(http.MethodPost, "/yookassa/bills/"+id+"/pay", nil, nil)
 	for _, c := range []struct {
 		key, value string
 		want       int
-	}{{"first", "150.00", http.StatusOK}, {"first", "150.00", http.StatusOK}, {"second", "50.00", http.StatusBadRequest}, {"", "1.00", http.StatusBadRequest}} {
+	}{{"first", "150.00", http.StatusOK}, {"first", "150.00", http.StatusOK}, {"first", "1.00", http.StatusBadRequest}, {"second", "50.00", http.StatusBadRequest}, {"", "1.00", http.StatusBadRequest}} {
 		if status := refund(c.key, c.value); status != c.want {
 			t.Errorf("%q of %s: %d, want %d", c.key, c.value, status, c.want)
 		}

@@ -380,7 +380,15 @@ func arrangeRollyPay(p *provider, e *providertest.Exchange) bool {
 	case e.Method == http.MethodPost && e.Answer.Status == http.StatusConflict:
 		return put(p, bill{ID: "pay_a1b2c3d4-e5f6-7890-abcd-ef1234567890", Order: order, Status: "created", Amount: "199.00", Currency: "RUB"})
 	case read(e, http.StatusOK, &list):
-		return len(list) == 1 && (list[0].Terminal != "" || have(list[0].payment))
+		if len(list) != 1 {
+			return false
+		}
+		if list[0].Terminal != "" {
+			return true
+		}
+		// v1 was told of the payments of an order in a bare list, and RollyPay documents an object.
+		e.Answer.Body = `{"items":` + e.Answer.Body + `,"total":1}`
+		return have(list[0].payment)
 	case !read(e, http.StatusOK, &one):
 		return false
 	case single:
