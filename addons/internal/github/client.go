@@ -1,6 +1,6 @@
 // Package github is the part of GitHub's REST API the registry of community addons needs: it finds
 // the repositories of the authors, reads their latest releases, commits to the registry and opens
-// its pull requests. The authors decide what it reads, so every answer has a limit of its own, and
+// its pull requests. The catalog asks it about the commit the bot is built from. The authors decide what it reads, so every answer has a limit of its own, and
 // one over it is refused rather than cut.
 package github
 
