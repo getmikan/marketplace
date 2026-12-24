@@ -66,6 +66,7 @@ jobs:
           MIKAN_LIVE_FILE: ${{ runner.temp }}/live.json
         run: |
           cd "payments/$ADAPTER"
-          "$RUNNER_TEMP/live.test" -test.run '^TestLive$' -test.v -test.timeout 5m
+          "$RUNNER_TEMP/live.test" -test.run '^TestLive$' -test.v -test.timeout 5m | tee "$RUNNER_TEMP/live.log"
+          grep -q '^--- PASS: TestLive' "$RUNNER_TEMP/live.log" # a run without the test, or a skipped one, passes too
       - if: always()
         run: rm -f "$RUNNER_TEMP/live.json"

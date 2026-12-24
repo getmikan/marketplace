@@ -254,14 +254,13 @@ func (q *queue) polled() <-chan struct{} {
 // hungUp waits until the polls of an adapter that has ended are over on this side as well: one of them
 // would take an item meant for the adapter started next.
 func (q *queue) hungUp() {
-	for {
+	for end := time.Now().Add(liveFor); time.Now().Before(end); time.Sleep(time.Millisecond) {
 		q.mu.Lock()
 		pending := q.pending
 		q.mu.Unlock()
 		if pending == 0 {
 			return
 		}
-		time.Sleep(time.Millisecond)
 	}
 }
 

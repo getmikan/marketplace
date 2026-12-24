@@ -202,12 +202,18 @@ func TestChecksOfSignatures(t *testing.T) {
 	if got := check("", "hmac-sha256"); got != "200" {
 		t.Errorf("an hour later: %s", got)
 	}
+	for body, want := range map[string]string{`{"alg": "equal", "data": "a", "mac": "00"}`: "422 validation body.mac",
+		`{"alg": "hmac-sha256", "data": "a", "mac": "00", "mac_encoding": "utf8"}`: "422 validation body.mac_encoding"} {
+		if got := b.post("secrets/secret_key/verify", "", body); got != want {
+			t.Errorf("%s: got %s, want %s", body, got, want)
+		}
+	}
 	for path, want := range map[string]string{"secrets/secret_key/hmac": "403 secret_ref_only secret_key", "secrets/none/verify": "404 secret_unknown none"} {
 		if got := b.post(path, "", `{"alg": "hmac-sha256", "data": "a", "mac": "00"}`); got != want {
 			t.Errorf("%s: got %s, want %s", path, got, want)
 		}
 	}
-	if got := check("", algEqual); got != "403 secret_ref_only secret_key" {
+	if got := b.post("secrets/secret_key/verify", "", `{"alg": "equal", "data": "a"}`); got != "403 secret_ref_only secret_key" {
 		t.Errorf("a comparison with a secret that has hosts: %s", got)
 	}
 }
@@ -258,17 +264,25 @@ func TestSecretToReenter(t *testing.T) {
 // witness is a test that goes on after a failure and tells of it.
 type witness struct {
 	testing.TB
+	mu       sync.Mutex
 	failures []string
 	ends     []func()
 }
 
 func (w *witness) Helper()          {}
 func (w *witness) Cleanup(f func()) { w.ends = append(w.ends, f) }
-func (w *witness) Failed() bool     { return len(w.failures) > 0 }
+func (w *witness) Failed() bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return len(w.failures) > 0
+}
+
 func (w *witness) Logf(string, ...any) {
 }
 
 func (w *witness) Errorf(format string, args ...any) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
 	w.failures = append(w.failures, fmt.Sprintf(format, args...))
 }
 

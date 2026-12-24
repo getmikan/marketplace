@@ -60,6 +60,9 @@ func TestKV(t *testing.T) {
 		if err := ctx.KV.Put(ctx, e.Key, []byte("3"), kv.IfVersion(e.Version)); !errors.Is(err, kv.ErrConflict) {
 			return fmt.Errorf("a write over a version that is gone: %w", err)
 		}
+		if err := ctx.KV.Put(ctx, e.Key, []byte("3"), kv.IfVersion(0)); !errors.Is(err, kv.ErrConflict) {
+			return fmt.Errorf("a write over the version 0, which is none: %w", err)
+		}
 		return nil
 	})
 	if value, expires, ok := p.KV().Value("inv/7/1/2"); !ok || string(value) != "2" || time.Until(expires) > time.Hour {

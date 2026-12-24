@@ -21,3 +21,26 @@ cd addons
 go vet ./...
 go test ./...
 ```
+
+## Tests of the payment adapters
+
+`internal/provider/providertest` is the panel the adapters are tested against. It keeps to the
+forms, limits and error codes of the contract in `spec/`, and fails a test whose adapter gets the
+value of a secret. An adapter also plays the calls recorded from its v1, `payments/<id>/testdata/v1`.
+
+`TestLive` of an adapter asks the provider itself: it checks the keys, opens an invoice nobody pays
+and asks for its status. The settings and the keys are in a JSON file outside of the repository:
+
+```json
+{"settings": {"shop_id": "…"}, "secrets": {"secret_key": "…"}, "invoice": {}}
+```
+
+`invoice` may have fields of `payment.invoice` to send instead of the usual ones, such as `amount`
+or `tg_id`. In PowerShell:
+
+```powershell
+$env:MIKAN_LIVE_FILE = 'C:\path\yookassa.json'; go test ./payments/yookassa -run TestLive -v
+```
+
+The test prints the host of the page of payment and neither keys nor addresses. For cryptobot and
+rollypay the workflow `live` does the same with the test keys of the environment `payments-live`.

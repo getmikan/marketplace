@@ -25,6 +25,9 @@ const (
 	failuresWindow = time.Hour
 
 	algEqual = "equal"
+
+	encodingHex    = "hex"
+	encodingBase64 = "base64"
 )
 
 // macs are the signatures of data by the value of a secret, for every addon.
@@ -92,6 +95,12 @@ func (p *Panel) verify(r *http.Request, name string, s signature) (bool, *refusa
 	if mac == nil && ofPayments == nil && s.Alg != algEqual {
 		return false, misformed("body.alg", "enum")
 	}
+	if s.Alg == algEqual && s.MAC != "" {
+		return false, misformed("body.mac", "conflict")
+	}
+	if !slices.Contains([]string{"", encodingHex, encodingBase64}, s.Encoding) {
+		return false, misformed("body.mac_encoding", "enum")
+	}
 	// A check of a notification is bounded by the notification: ten forged ones would hold up the real
 	// ones for an hour else.
 	item := strings.TrimSpace(r.Header.Get("Mikan-Item"))
@@ -123,7 +132,7 @@ func (p *Panel) verify(r *http.Request, name string, s signature) (bool, *refusa
 func (s signature) given() []byte {
 	var mac []byte
 	var err error
-	if s.Encoding == "base64" {
+	if s.Encoding == encodingBase64 {
 		mac, err = base64.RawStdEncoding.DecodeString(strings.NewReplacer("-", "+", "_", "/").Replace(strings.TrimRight(s.MAC, "=")))
 	} else {
 		mac, err = hex.DecodeString(s.MAC)
