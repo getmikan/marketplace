@@ -80,15 +80,35 @@ func TestDraftIsCheckedOnItsOwnNetwork(t *testing.T) {
 	}
 }
 
-// Another invoice of the app whose amount is not read keeps nobody from paying.
-func TestOddInvoiceInTheList(t *testing.T) {
-	p := start(t, func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = io.WriteString(w, `{"ok":true,"result":{"items":[{"invoice_id":6,"payload":"other","amount":"","bot_invoice_url":"https://t.me/CryptoBot?start=IV6"},
-			{"invoice_id":7,"payload":"mikan-4217","amount":"199.00","bot_invoice_url":"https://t.me/CryptoBot?start=IV7"}]}}`)
-	})
-	const want = `{"external_id":"7","pay_url":"https://t.me/CryptoBot?start=IV7"}`
-	if got := outcome(p.Do(t.Context(), "payment.invoice", order())); got != want {
-		t.Errorf("got %s, want %s", got, want)
+// An active invoice is the one of an earlier attempt when it is for the same order and the same money. A
+// panel set up anew counts its orders from one again, and the buyer would pay what the old one asked for.
+func TestInvoiceOpenedBefore(t *testing.T) {
+	const (
+		earlier = `{"external_id":"7","pay_url":"https://t.me/CryptoBot?start=IV7"}`
+		made    = `{"external_id":"8","pay_url":"https://t.me/CryptoBot?start=IV8"}`
+	)
+	invoice := func(id, payload, amount, fiat string) string {
+		return `{"invoice_id":` + id + `,"payload":"` + payload + `","amount":"` + amount + `","fiat":"` + fiat + `","bot_invoice_url":"https://t.me/CryptoBot?start=IV` + id + `"}`
+	}
+	for _, c := range []struct{ name, active, want string }{
+		{"the same", invoice("7", "mikan-4217", "199.00", "RUB"), earlier},
+		{"beside one whose amount is not read", invoice("6", "other", "", "RUB") + "," + invoice("7", "mikan-4217", "199.00", "RUB"), earlier},
+		{"another order", invoice("7", "mikan-4218", "199.00", "RUB"), made},
+		{"another sum", invoice("7", "mikan-4217", "50.00", "RUB"), made},
+		{"another currency", invoice("7", "mikan-4217", "199.00", "USD"), made},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			p := start(t, func(w http.ResponseWriter, r *http.Request) {
+				result := invoice("8", "mikan-4217", "199.00", "RUB")
+				if strings.HasSuffix(r.URL.Path, "/getInvoices") {
+					result = `{"items":[` + c.active + `]}`
+				}
+				_, _ = io.WriteString(w, `{"ok":true,"result":`+result+`}`)
+			})
+			if got := outcome(p.Do(t.Context(), "payment.invoice", order())); got != c.want {
+				t.Errorf("got %s, want %s", got, c.want)
+			}
+		})
 	}
 }
 

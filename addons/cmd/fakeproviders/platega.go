@@ -3,16 +3,20 @@ package main
 import (
 	"encoding/json"
 	"net/http"
+	"slices"
 )
 
 // platega is the API of Platega. Its notifications carry the key itself, X-Secret, not a signature.
 type platega struct{ *provider }
 
+// plategaMethods are the numbers of the methods of payment: 2 is SBP, 11 a card.
+var plategaMethods = []int{2, 3, 5, 11, 12, 13, 14}
+
 func newPlatega() *provider {
 	p := &platega{}
 	p.provider = &provider{
 		name: "platega", host: "app.platega.io", needs: []string{"merchant_id", "secret"}, signer: "secret", newID: newUUID,
-		words: words{open: "PENDING", paid: "CONFIRMED", canceled: "CANCELED", refunded: "CHARGEBACKED"},
+		words: words{open: "PENDING", paid: "CONFIRMED", canceled: "CANCELED", refunded: "CHARGEBACKED"}, takes: typeJSON,
 		routes: map[string]handler{
 			"POST /v2/transaction/process": p.process(false),
 			"POST /transaction/process":    p.process(true),
@@ -32,16 +36,19 @@ func newPlatega() *provider {
 func (p *platega) process(withMethod bool) handler {
 	return func(_ *http.Request, body []byte) answer {
 		var in struct {
-			Order   string `json:"orderId"`
-			Method  *int   `json:"paymentMethod"`
-			Return  string `json:"return"`
-			Details struct {
+			Order       string `json:"orderId"`
+			Method      *int   `json:"paymentMethod"`
+			Description string `json:"description"`
+			Return      string `json:"return"`
+			Failed      string `json:"failedUrl"`
+			Details     struct {
 				Amount   json.Number `json:"amount"`
 				Currency string      `json:"currency"`
 			} `json:"paymentDetails"`
 		}
 		if json.Unmarshal(body, &in) != nil || !amountRe.MatchString(in.Details.Amount.String()) || in.Details.Currency == "" ||
-			in.Return == "" || (in.Method != nil) != withMethod {
+			in.Description == "" || tooLong(in.Description, descriptionMax) || in.Return == "" || in.Failed == "" ||
+			(in.Method != nil) != withMethod || withMethod && !slices.Contains(plategaMethods, *in.Method) {
 			return answer{status: http.StatusBadRequest, body: object{"message": "the fake of Platega refuses the transaction"}}
 		}
 		b := p.create(in.Order, in.Details.Amount.String(), in.Details.Currency)

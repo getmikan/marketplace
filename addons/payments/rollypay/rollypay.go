@@ -108,7 +108,7 @@ func (p rollyPay) CreateInvoice(ctx context.Context, c *provider.Call, r provide
 	status, err := p.call(ctx, c, http.MethodPost, "/payments", newPayment(c.Settings, r), &made)
 	switch {
 	case status == http.StatusConflict:
-		return p.existing(ctx, c, r.IdempotencyKey)
+		return p.existing(ctx, c, r)
 	case err != nil:
 		return provider.Invoice{}, err
 	}
@@ -146,23 +146,30 @@ func (p payment) opened() (provider.Invoice, error) {
 	return provider.Invoice{ExternalID: p.ID, PayURL: p.PayURL}, nil
 }
 
-// existing is the live payment of an order.
-func (p rollyPay) existing(ctx context.Context, c *provider.Call, orderID string) (provider.Invoice, error) {
+// existing is the payment an earlier attempt at r made. The panel hands out no link of an invoice it
+// asks for again, so a payment under way or paid is somebody else's, as is one of another sum: a panel set
+// up anew counts its orders from one again, and those of the old one are RollyPay's for good.
+func (p rollyPay) existing(ctx context.Context, c *provider.Call, r provider.InvoiceRequest) (provider.Invoice, error) {
 	var list json.RawMessage
-	query := url.Values{"order_id": {orderID}, "limit": {"5"}}
+	query := url.Values{"order_id": {r.IdempotencyKey}, "limit": {"5"}}
 	if _, err := p.call(ctx, c, http.MethodGet, "/payments?"+query.Encode(), nil, &list); err != nil {
 		return provider.Invoice{}, err
 	}
 	for _, found := range paymentsIn(list) {
-		if found.OrderID == orderID && slices.Contains([]string{"created", "processing", "paid"}, found.Status) {
+		if found.OrderID == r.IdempotencyKey && found.Status == "created" && found.isFor(r.Amount) {
 			return found.opened()
 		}
 	}
-	return provider.Invoice{}, provider.Refused("rollypay_order_exists", "RollyPay already has a closed payment for this order")
+	return provider.Invoice{}, provider.Refused("rollypay_order_exists", "RollyPay already has a payment for this order, and it is not the invoice asked for")
+}
+
+func (p payment) isFor(sum provider.Money) bool {
+	minor, ok := minorOf(p.Amount)
+	return ok && minor == sum.Minor && p.Currency == sum.Currency
 }
 
 // paymentsIn reads a list of payments: an array, or an object with one among its fields. The
-// documentation does not fix the shape.
+// documentation has the latter, {"items": […], "total": …}.
 func paymentsIn(list json.RawMessage) []payment {
 	var bare []payment
 	if json.Unmarshal(list, &bare) == nil {

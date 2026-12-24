@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"net/http"
+	"slices"
 	"strconv"
 )
 
@@ -15,12 +16,17 @@ type rollyPay struct {
 	nonces map[string]bool
 }
 
+const rollyPayForeignCard = "intl_card"
+
+// rollyPayMethods are the methods of payment; without one the payer picks.
+var rollyPayMethods = []string{"", "sbp", "card", rollyPayForeignCard, "crypto"}
+
 func newRollyPay() *provider {
 	p := &rollyPay{nonces: map[string]bool{}}
 	p.provider = &provider{
 		name: "rollypay", host: "rollypay.io", needs: []string{"api_key", "signing_secret"}, signer: "signing_secret",
 		newID: func() string { return "pay_" + newUUID() },
-		words: words{open: "created", paid: "paid", canceled: "canceled", refunded: "refunded"},
+		words: words{open: "created", paid: "paid", canceled: "canceled", refunded: "refunded"}, takes: typeJSON,
 		routes: map[string]handler{
 			"GET /api/v1/terminals":     p.terminals,
 			"POST /api/v1/payments":     p.pay,
@@ -57,13 +63,19 @@ func (p *rollyPay) terminals(*http.Request, []byte) answer {
 
 func (p *rollyPay) pay(_ *http.Request, body []byte) answer {
 	var in struct {
-		Order    string `json:"order_id"`
-		Amount   string `json:"amount"`
-		Currency string `json:"payment_currency"`
+		Order       string `json:"order_id"`
+		Amount      string `json:"amount"`
+		Currency    string `json:"payment_currency"`
+		Method      string `json:"payment_method"`
+		Description string `json:"description"`
 	}
 	switch {
-	case json.Unmarshal(body, &in) != nil || in.Order == "" || !amountRe.MatchString(in.Amount) || in.Currency == "":
-		return rollyPayError(http.StatusBadRequest, "order_id, amount and payment_currency are required")
+	case json.Unmarshal(body, &in) != nil || in.Order == "" || !amountRe.MatchString(in.Amount):
+		return rollyPayError(http.StatusBadRequest, "order_id and amount are required")
+	case !slices.Contains(rollyPayMethods, in.Method) || tooLong(in.Description, descriptionMax):
+		return rollyPayError(http.StatusBadRequest, "payment_method or description is invalid")
+	case in.Currency != "RUB" && !(in.Currency == "EUR" && in.Method == rollyPayForeignCard):
+		return rollyPayError(http.StatusBadRequest, "payment_currency is RUB, or EUR by a foreign card")
 	case p.bills.ofOrder(in.Order) != nil:
 		return rollyPayError(http.StatusConflict, "order_id already exists")
 	}
@@ -75,7 +87,7 @@ func (p *rollyPay) ofOrder(r *http.Request, _ []byte) answer {
 	if b := p.bills.ofOrder(r.URL.Query().Get("order_id")); b != nil {
 		found = append(found, rollyPayPayment(*b))
 	}
-	return ok(found)
+	return ok(object{"items": found, "total": len(found)})
 }
 
 func (p *rollyPay) payment(r *http.Request, _ []byte) answer {

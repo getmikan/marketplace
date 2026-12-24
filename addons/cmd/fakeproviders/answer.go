@@ -5,6 +5,12 @@ import (
 	"net/http"
 )
 
+// The bodies the providers take.
+const (
+	typeForm = "application/x-www-form-urlencoded"
+	typeJSON = "application/json"
+)
+
 // answer is what a provider answers. No body is an empty one, and raw goes out as it is.
 type answer struct {
 	status int
@@ -30,7 +36,7 @@ func (a answer) write(w http.ResponseWriter) {
 			return
 		}
 	}
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Type", typeJSON)
 	w.WriteHeader(a.status)
 	// The other side is gone when this fails: nobody is left to tell.
 	_, _ = w.Write(body)

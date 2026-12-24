@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"net/http"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -16,11 +17,26 @@ import (
 // application, its token and its invoices are of one of them.
 type cryptoBot struct{ *provider }
 
+const (
+	// invoiceLifeMax is the longest an invoice can be paid, in seconds.
+	invoiceLifeMax = 2678400
+	// invoicesMax is how many invoices are given at once, and invoicesUnset how many unasked.
+	invoicesMax, invoicesUnset = 1000, 100
+	// cryptoBotTextMax is how many characters a description has.
+	cryptoBotTextMax = 1024
+)
+
+var (
+	fiatRe = regexp.MustCompile(`^[A-Z]{3}$`)
+	// paidButtons are the names of the button on a paid invoice, none among them.
+	paidButtons = []string{"", "viewItem", "openChannel", "openBot", "callback"}
+)
+
 func newCryptoBot(name, host string) *provider {
 	c := &cryptoBot{}
 	c.provider = &provider{
 		name: name, host: host, needs: []string{"token"}, signer: "token", newID: numbers(),
-		words: words{open: "active", paid: "paid", canceled: "expired"},
+		words: words{open: "active", paid: "paid", canceled: "expired"}, takes: typeJSON,
 		routes: map[string]handler{
 			"POST /api/getMe":         c.getMe,
 			"POST /api/createInvoice": c.createInvoice,
@@ -48,16 +64,23 @@ func (c *cryptoBot) getMe(*http.Request, []byte) answer {
 
 func (c *cryptoBot) createInvoice(_ *http.Request, body []byte) answer {
 	var in struct {
-		Type    string `json:"currency_type"`
-		Fiat    string `json:"fiat"`
-		Amount  string `json:"amount"`
-		Payload string `json:"payload"`
+		Type        string `json:"currency_type"`
+		Fiat        string `json:"fiat"`
+		Amount      string `json:"amount"`
+		Payload     string `json:"payload"`
+		Description string `json:"description"`
+		Life        *int   `json:"expires_in"`
+		Button      string `json:"paid_btn_name"`
+		ButtonURL   string `json:"paid_btn_url"`
 	}
 	switch {
 	case json.Unmarshal(body, &in) != nil || !amountRe.MatchString(in.Amount):
 		return cryptoBotError(http.StatusBadRequest, "AMOUNT_INVALID")
-	case in.Type != "fiat" || in.Fiat == "":
+	case in.Type != "fiat" || !fiatRe.MatchString(in.Fiat):
 		return cryptoBotError(http.StatusBadRequest, "FIAT_INVALID")
+	case in.Life != nil && (*in.Life < 1 || *in.Life > invoiceLifeMax), tooLong(in.Description, cryptoBotTextMax),
+		!slices.Contains(paidButtons, in.Button), (in.Button == "") != (in.ButtonURL == ""):
+		return cryptoBotError(http.StatusBadRequest, "PARAMS_INVALID")
 	}
 	return cryptoBotResult(cryptoBotInvoice(*c.create(in.Payload, in.Amount, in.Fiat)))
 }
@@ -68,11 +91,9 @@ func (c *cryptoBot) getInvoices(_ *http.Request, body []byte) answer {
 		Status string `json:"status"`
 		Count  int    `json:"count"`
 	}
-	if json.Unmarshal(body, &in) != nil {
+	in.Count = invoicesUnset
+	if json.Unmarshal(body, &in) != nil || in.Count < 1 || in.Count > invoicesMax || !slices.Contains([]string{"", "active", "paid"}, in.Status) {
 		return cryptoBotError(http.StatusBadRequest, "PARAMS_INVALID")
-	}
-	if in.Count == 0 {
-		in.Count = 100
 	}
 	ids := strings.Split(in.IDs, ",")
 	items := []object{}

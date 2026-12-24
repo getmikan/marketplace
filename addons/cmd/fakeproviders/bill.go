@@ -25,8 +25,9 @@ type bill struct {
 }
 
 // words are the statuses of a bill in a provider's words, "" for what does not happen there. A
-// refund that leaves the status alone has the word of a paid bill.
-type words struct{ open, paid, canceled, refunded string }
+// refund that leaves the status alone has the word of a paid bill. After a payment that failed the
+// bill takes another one.
+type words struct{ open, paid, canceled, refunded, failed string }
 
 // payment is how a bill is paid; what is empty is as the bill has it.
 type payment struct {
@@ -55,7 +56,7 @@ func (b *bill) pay(w words, by payment, now time.Time) error {
 	if by.Status != "" {
 		b.Status = by.Status
 	}
-	b.Closed = b.Status == w.paid || b.Status == w.canceled || b.Status == w.refunded
+	b.Closed = b.Status != w.failed && (b.Status == w.paid || b.Status == w.canceled || b.Status == w.refunded)
 	return nil
 }
 

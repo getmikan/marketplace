@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -19,7 +20,8 @@ const (
 	// bookTTL is the day the panel keeps an unpaid invoice open, and 25 hours more for a buyer who pays
 	// late and for the notifications Tribute sends again.
 	bookTTL = 49 * time.Hour
-	// payAttempts is how often a purchase looks for its invoice while other purchases take them.
+	// payAttempts is how often a purchase looks for its invoice, and an invoice for its purchase, while
+	// others take them.
 	payAttempts = 5
 )
 
@@ -62,7 +64,27 @@ func (i invoice) key() string { return shelf(i.buyer, i.product) + fmt.Sprintf("
 type entry struct {
 	Amount   int64  `json:"amount"`   // the price of the product in hundredths, once known
 	Currency string `json:"currency"` // "" while the price is not known
-	Purchase int64  `json:"purchase"` // Tribute's id of the purchase that paid it, 0 while none did
+	Purchase int64  `json:"purchase"` // Tribute's id of the purchase given to it, 0 while none is
+	// Pays is the payment the panel was told the purchase pays, 0 until it asks. It is another than the
+	// invoice's own if the panel never got this invoice.
+	Pays int64 `json:"pays,omitempty"`
+}
+
+// slot is an invoice as the store has it.
+type slot struct {
+	invoice
+	entry
+	version int64 // 0 for one the store does not have
+	ends    time.Time
+}
+
+// paid is the invoice the purchase of s pays.
+func (s slot) paid() invoice {
+	inv := s.invoice
+	if s.Pays != 0 {
+		inv.payment = s.Pays
+	}
+	return inv
 }
 
 // book is what the adapter knows of Tribute's side. Tribute has no invoices and no call that reads a
@@ -78,26 +100,23 @@ func (b book) open(ctx context.Context, inv invoice, e entry) error {
 	return nil
 }
 
-// find gives the entry of an invoice and its version, 0 without one.
-func (b book) find(ctx context.Context, inv invoice) (entry, int64, error) {
-	stored, err := b.store.Get(ctx, inv.key())
-	if errors.Is(err, kv.ErrNotFound) {
-		return entry{}, 0, nil
+// slots are the invoices of a buyer for a product, from the oldest.
+func (b book) slots(ctx context.Context, buyer, product int64) ([]slot, error) {
+	var all []slot
+	prefix := shelf(buyer, product)
+	for stored, err := range b.store.All(ctx, prefix) {
+		if err != nil {
+			return nil, err
+		}
+		var e entry
+		payment, err := strconv.ParseInt(strings.TrimPrefix(stored.Key, prefix), 10, 64)
+		if err != nil || json.Unmarshal(stored.Value, &e) != nil {
+			// The key is left out: it has the buyer in it.
+			return nil, errors.New("an invoice in the store is not of the book's form")
+		}
+		all = append(all, slot{invoice{product: product, buyer: buyer, payment: payment}, e, stored.Version, stored.ExpiresAt})
 	}
-	if err != nil {
-		return entry{}, 0, err
-	}
-	e, err := entryOf(stored)
-	return e, stored.Version, err
-}
-
-func entryOf(stored kv.Entry) (entry, error) {
-	var e entry
-	if json.Unmarshal(stored.Value, &e) != nil {
-		// The key is left out: it has the buyer in it.
-		return entry{}, errors.New("an invoice in the store is not of the book's form")
-	}
-	return e, nil
+	return all, nil
 }
 
 // write puts e over the version the caller has seen, 0 for none; kv.ErrConflict when there is another.
@@ -113,55 +132,81 @@ func (b book) write(ctx context.Context, inv invoice, e entry, seen int64) error
 	return b.store.Put(ctx, inv.key(), raw, kv.TTL(bookTTL), expected)
 }
 
-// slot is an invoice a purchase may pay, as the store has it.
-type slot struct {
-	invoice
-	entry
-	version int64
-}
-
-// pay gives a purchase to an invoice: the one it has paid already, else the newest of its buyer for its
-// product that no purchase has paid. false: there is none.
+// pay gives a purchase to an invoice: the one it pays already, else the newest of its buyer for its
+// product that has none. false: there is none.
 func (b book) pay(ctx context.Context, p purchase) (invoice, bool, error) {
 	for range payAttempts {
-		s, err := b.payable(ctx, p)
-		if err != nil || s == nil {
+		slots, err := b.slots(ctx, p.buyer, p.product)
+		if err != nil {
 			return invoice{}, false, err
 		}
-		if s.Purchase == p.id {
-			return s.invoice, true, nil
+		if i := slices.IndexFunc(slots, func(s slot) bool { return s.Purchase == p.id }); i >= 0 {
+			return slots[i].paid(), true, nil
+		}
+		s := newestUnpaid(slots)
+		if s == nil {
+			return invoice{}, false, nil
 		}
 		s.Purchase = p.id
 		if err := b.write(ctx, s.invoice, s.entry, s.version); !errors.Is(err, kv.ErrConflict) {
 			return s.invoice, err == nil, err
 		}
 	}
-	return invoice{}, false, provider.ProviderUnavailable("other purchases keep taking the invoices of the buyer")
+	return invoice{}, false, errContended
 }
 
-// payable is the invoice pay speaks of, nil for none.
-func (b book) payable(ctx context.Context, p purchase) (*slot, error) {
-	var newest *slot
-	prefix := shelf(p.buyer, p.product)
-	for stored, err := range b.store.All(ctx, prefix) {
-		if err != nil {
-			return nil, err
-		}
-		e, err := entryOf(stored)
-		if err != nil {
-			return nil, err
-		}
-		payment, err := strconv.ParseInt(strings.TrimPrefix(stored.Key, prefix), 10, 64)
-		if err != nil {
-			return nil, errors.New("a key of the store is not of the book's form")
-		}
-		s := &slot{invoice{product: p.product, buyer: p.buyer, payment: payment}, e, stored.Version}
-		switch e.Purchase {
-		case p.id:
-			return s, nil
-		case 0:
-			newest = s
+// errContended: Tribute sends the purchase again, and the panel asks again.
+var errContended = provider.ProviderUnavailable("the invoices of the buyer keep changing")
+
+// newestUnpaid is the invoice a new purchase pays, nil for none.
+func newestUnpaid(slots []slot) *slot {
+	for i := range slices.Backward(slots) {
+		paid := func(s slot) bool { return s.Pays == slots[i].payment }
+		if slots[i].Purchase == 0 && !slices.ContainsFunc(slots, paid) {
+			return &slots[i]
 		}
 	}
-	return newest, nil
+	return nil
+}
+
+// asked is what the book has of an invoice the panel asks about, and the slot with the purchase that pays
+// it, nil while none does. The store has it by then that the purchase pays this invoice and no other. lost
+// tells a purchase of an invoice the panel has not got.
+func (b book) asked(ctx context.Context, inv invoice, lost func(slot) bool) (own slot, payer *slot, err error) {
+	for range payAttempts {
+		slots, err := b.slots(ctx, inv.buyer, inv.product)
+		if err != nil {
+			return slot{}, nil, err
+		}
+		own = slot{invoice: inv}
+		if i := slices.IndexFunc(slots, func(s slot) bool { return s.payment == inv.payment }); i >= 0 {
+			own = slots[i]
+		}
+		payer = payerOf(own, slots, lost)
+		if payer == nil || payer.Pays != 0 {
+			return own, payer, nil
+		}
+		payer.Pays = inv.payment
+		if err := b.write(ctx, payer.invoice, payer.entry, payer.version); !errors.Is(err, kv.ErrConflict) {
+			return own, payer, err
+		}
+	}
+	return slot{}, nil, errContended
+}
+
+// payerOf is the slot with the purchase that pays own: the one the panel was told of, else its own, else
+// one at the same price that is lost.
+func payerOf(own slot, slots []slot, lost func(slot) bool) *slot {
+	for _, pays := range []func(slot) bool{
+		func(s slot) bool { return s.Pays == own.payment },
+		func(s slot) bool { return s.Pays == 0 && s.payment == own.payment },
+		func(s slot) bool {
+			return s.Pays == 0 && own.Currency != "" && s.Currency == own.Currency && s.Amount == own.Amount && lost(s)
+		},
+	} {
+		if i := slices.IndexFunc(slots, func(s slot) bool { return s.Purchase != 0 && pays(s) }); i >= 0 {
+			return &slots[i]
+		}
+	}
+	return nil
 }

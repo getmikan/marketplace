@@ -2,7 +2,9 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"net/http"
 	"slices"
 	"strings"
 	"sync"
@@ -12,6 +14,7 @@ import (
 	addon "github.com/Miroshka000/mikan/sdk/addon-go"
 
 	"github.com/getmikan/marketplace/addons/internal/provider"
+	"github.com/getmikan/marketplace/addons/internal/provider/providertest"
 )
 
 // The book outlives the adapter: an invoice and the purchase that paid it are both there after a restart,
@@ -165,5 +168,78 @@ func TestInvoicesOfOthers(t *testing.T) {
 		if paid := !strings.HasSuffix(string(value), `"purchase":0}`); paid != (key == fmt.Sprintf("inv/70/1/%019d", 5)) {
 			t.Errorf("%s has %s", key, value)
 		}
+	}
+}
+
+// leaveInvoice asks for the invoice of a payment and stops waiting before the adapter has made it, as the
+// panel does when the buyer closes the Mini App. The adapter is not told, and has it in the book.
+func (s *stand) leaveInvoice(payment int64) {
+	s.t.Helper()
+	ctx, leave := context.WithCancel(s.t.Context())
+	s.account.answer(func(w http.ResponseWriter, r *http.Request) {
+		leave()
+		s.account.answer(nil)
+		s.account.ServeHTTP(w, r)
+	})
+	if _, err := s.Do(ctx, "payment.invoice", order(payment, buyer, 19900)); !errors.Is(err, context.Canceled) {
+		s.t.Fatalf("the invoice %d nobody waits for: %v", payment, err)
+	}
+	kept := invoice{product: 11, buyer: buyer, payment: payment}.key()
+	for end := time.Now().Add(5 * time.Second); !slices.Contains(s.KV().Keys(""), kept); time.Sleep(time.Millisecond) {
+		if time.Now().After(end) {
+			s.t.Fatalf("the invoice %d is not in the book", payment)
+		}
+	}
+}
+
+// buyAgo is buy that long ago: the end of what the store then has is that much nearer.
+func (s *stand) buyAgo(ago time.Duration, product, id, tg int64) string {
+	s.Advance(-ago)
+	defer s.Advance(ago)
+	return s.buy(product, id, tg)
+}
+
+// A purchase given to an invoice the panel has not got pays the one the buyer has, and no more than one.
+func TestInvoiceThePanelNeverGot(t *testing.T) {
+	const lost = "11.7012345678.11"
+	s := newStand(t, nil)
+	s.Start(runWarm)
+	ext := s.invoice(10, buyer, 19900)
+	s.leaveInvoice(11)
+	s.want("the purchase", s.buyAgo(warmup, 11, 100, buyer), paidBy(lost))
+	s.want("the invoice of the buyer", s.status(ext), inStatus("paid", 19900))
+	s.want("the invoice of the buyer, asked again", s.status(ext), inStatus("paid", 19900))
+	s.want("the invoice nobody has", s.status(lost), inStatus("pending", 19900))
+	s.want("the purchase told again", s.buy(11, 100, buyer), paidBy(ext))
+	s.want("another purchase", s.buy(11, 101, buyer), ignored)
+}
+
+// A purchase stays with its own invoice once the panel has asked about that one, and while it may yet ask;
+// one at another price never pays for this.
+func TestPurchaseStaysWithItsInvoice(t *testing.T) {
+	for name, c := range map[string]struct {
+		run    providertest.Run
+		ago    time.Duration
+		amount int64
+		asked  bool
+	}{
+		"asked about":             {runWarm, warmup, 19900, true},
+		"made just now":           {runWarm, time.Minute, 19900, false},
+		"the adapter has started": {run, warmup, 19900, false},
+		"at another price":        {runWarm, warmup, 9900, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := newStand(t, nil)
+			s.Start(c.run)
+			older := s.invoice(10, buyer, 19900)
+			s.account.set(digital(11, c.amount))
+			newer := s.invoice(11, buyer, c.amount)
+			s.want("the purchase", s.buyAgo(c.ago, 11, 100, buyer), paidBy(newer))
+			if c.asked {
+				s.want("the invoice it paid", s.status(newer), inStatus("paid", c.amount))
+			}
+			s.want("the invoice beside it", s.status(older), inStatus("pending", 19900))
+			s.want("the invoice it paid, asked about after that", s.status(newer), inStatus("paid", c.amount))
+		})
 	}
 }

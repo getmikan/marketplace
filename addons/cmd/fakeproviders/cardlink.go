@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -13,12 +14,25 @@ import (
 // shop takes return URLs on that domain alone, as a real one does.
 type cardlink struct{ *provider }
 
+// cardlinkFields are the values the fields of a bill have when they are there. Another type, multi, is
+// of a bill that is paid many times and that no payment makes paid.
+var cardlinkFields = []struct {
+	name   string
+	values *regexp.Regexp
+}{
+	{"type", regexp.MustCompile(`^normal$`)},
+	{"currency_in", regexp.MustCompile(`^(RUB|USD|EUR)$`)},
+	{"payment_method", regexp.MustCompile(`^(BANK_CARD|SBP)$`)},
+	{"payer_pays_commission", regexp.MustCompile(`^[01]$`)},
+	{"ttl", regexp.MustCompile(`^[1-9][0-9]{0,8}$`)},
+}
+
 func newCardlink() *provider {
 	c := &cardlink{}
 	c.provider = &provider{
 		name: "cardlink", host: "cardlink.link", needs: []string{"api_token", "shop_id"}, signer: "api_token",
 		newID: func() string { return strings.ReplaceAll(newUUID(), "-", "")[:16] },
-		words: words{open: "NEW", paid: "SUCCESS", canceled: "FAIL", refunded: "SUCCESS"},
+		words: words{open: "NEW", paid: "SUCCESS", canceled: "FAIL", refunded: "SUCCESS", failed: "FAIL"}, takes: typeForm,
 		routes: map[string]handler{
 			"GET /api/v1/merchant/balance": c.balance,
 			"POST /api/v1/bill/create":     c.createBill,
@@ -48,15 +62,22 @@ func (c *cardlink) balance(*http.Request, []byte) answer {
 		"balance_available": "93988.37000000", "balance_locked": "0.00000000", "balance_hold": "0.00000000"}}})
 }
 
-func (c *cardlink) createBill(r *http.Request, body []byte) answer {
+func (c *cardlink) createBill(_ *http.Request, body []byte) answer {
 	form, err := url.ParseQuery(string(body))
 	switch {
-	case err != nil || r.Header.Get("Content-Type") != "application/x-www-form-urlencoded":
+	case err != nil:
 		return cardlinkInvalid("amount", "The body must be a form.")
 	case form.Get("shop_id") != c.shop.Credentials["shop_id"]:
 		return cardlinkRefusal("shop_not_found")
 	case !amountRe.MatchString(form.Get("amount")):
 		return cardlinkInvalid("amount", "The amount must be a number.")
+	case tooLong(form.Get("description"), descriptionMax):
+		return cardlinkInvalid("description", "The description is too long.")
+	}
+	for _, field := range cardlinkFields {
+		if form.Has(field.name) && !field.values.MatchString(form.Get(field.name)) {
+			return cardlinkInvalid(field.name, "The "+field.name+" is invalid.")
+		}
 	}
 	for _, field := range []string{"success_url", "fail_url", "return_url"} {
 		if form.Has(field) && !c.takes(form.Get(field)) {
@@ -103,7 +124,7 @@ func cardlinkNotice(shop account, b bill) (notice, bool) {
 		form = url.Values{"Status": {b.Status}, "InvId": {b.Order}, "Commission": {"2.54"}, "CurrencyIn": {b.Currency}, "OutSum": {b.Amount},
 			"TrsId": {b.ID}, "AccountType": {"BANK_CARD"}, "SignatureValue": {cardlinkSignature(token, b.Amount, b.Order)}}
 	}
-	return notice{header: http.Header{"Content-Type": {"application/x-www-form-urlencoded"}}, body: []byte(form.Encode())}, true
+	return notice{header: http.Header{"Content-Type": {typeForm}}, body: []byte(form.Encode())}, true
 }
 
 func cardlinkSignature(token string, values ...string) string {

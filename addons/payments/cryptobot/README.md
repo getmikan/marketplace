@@ -22,7 +22,7 @@ adapter never has it.
 | | |
 |---|---|
 | check | `getMe` on the network of the form, so a token of the other network is refused |
-| invoice | Crypto Pay has no idempotency keys. The key goes into the `payload` of the invoice, and an active invoice with that payload among the 100 latest is returned instead of a second one. Otherwise `createInvoice` with `currency_type: fiat`, the amount as `"199.00"`, one hour to pay, the description cut to 1024 characters and a button back to `return_url` |
+| invoice | Crypto Pay has no idempotency keys. The key goes into the `payload` of the invoice, and an active invoice with that payload, sum and currency among the 100 latest is returned instead of a second one. Otherwise `createInvoice` with `currency_type: fiat`, the amount as `"199.00"`, one hour to pay, the description cut to 1024 characters and a button back to `return_url` |
 | status | `getInvoices` by the id: `paid` → paid, `expired` → canceled, anything else → pending. The amount and the fiat currency are CryptoBot's |
 | webhook | `crypto-pay-api-signature` has to be the HMAC-SHA256 of the body keyed with the SHA-256 of the token. `invoice_paid` names the invoice, other updates are ignored |
 | refund | none: Crypto Pay cannot refund an invoice |
@@ -41,3 +41,10 @@ the capability.
 | `not_found` | CryptoBot has no such invoice |
 | `bad_request` | a forged or malformed notification, an id that is no invoice's |
 | `cryptobot_<name>` | any other error of Crypto Pay, by its name in lowercase; `cryptobot_error` for one without a usable name |
+
+## What differs from the adapter of protocol v1
+
+`testdata/v1` has the requests and the answers of that adapter, and the tests hold this one to them.
+
+- v1 returned an active invoice with the payload whatever its sum. A payload is `mikan-<payment id>`, and
+  a panel installed anew on the same app counts from one again: its buyer would pay what the old one asked.

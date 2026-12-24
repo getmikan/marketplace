@@ -18,7 +18,8 @@
 //	PUT  /PROVIDER/outage              {"mode": "answer", "status": 500, "body": "…"}, {"mode": "silent"} or {"mode": "off"}
 //	GET  /PROVIDER/bills               what was created, and GET /PROVIDER/bills/ID for one
 //	POST /PROVIDER/bills/ID/pay        {} or another sum: {"amount": "1.00", "currency": "USD"}; "status" is a
-//	                                   word of the provider other than the one of a paid bill: "UNDERPAID"
+//	                                   word of the provider other than the one of a paid bill: "UNDERPAID".
+//	                                   "FAIL" of Cardlink is a refused card, and the bill takes another
 //	POST /PROVIDER/bills/ID/cancel
 //	POST /PROVIDER/bills/ID/refund
 //	POST /PROVIDER/bills/ID/notify     {} or {"forged": true}; answers with the HTTP status of the panel

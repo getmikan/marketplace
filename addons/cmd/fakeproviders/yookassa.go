@@ -13,9 +13,16 @@ import (
 // the same payment or refund again.
 type yooKassa struct {
 	*provider
-	payments map[string]string // by Idempotence-Key
-	refunds  map[string]object
+	payments map[string]yooKassaOnce // by Idempotence-Key
+	refunds  map[string]yooKassaOnce
 }
+
+// yooKassaOnce is what a request with an Idempotence-Key made. The key is of that request alone: with
+// another body it is refused.
+type yooKassaOnce struct{ body, id string }
+
+// yooKassaTextMax is how many characters a description has.
+const yooKassaTextMax = 128
 
 type yooKassaAmount struct {
 	Value    string `json:"value"`
@@ -23,10 +30,10 @@ type yooKassaAmount struct {
 }
 
 func newYooKassa(from netip.Addr) *provider {
-	y := &yooKassa{payments: map[string]string{}, refunds: map[string]object{}}
+	y := &yooKassa{payments: map[string]yooKassaOnce{}, refunds: map[string]yooKassaOnce{}}
 	y.provider = &provider{
 		name: "yookassa", host: "api.yookassa.ru", needs: []string{"shop_id", "secret_key"}, newID: newUUID,
-		words: words{open: "pending", paid: "succeeded", canceled: "canceled", refunded: "succeeded"},
+		words: words{open: "pending", paid: "succeeded", canceled: "canceled", refunded: "succeeded"}, takes: typeJSON,
 		routes: map[string]handler{
 			"GET /v3/me":            y.me,
 			"POST /v3/payments":     y.pay,
@@ -62,7 +69,10 @@ func (y *yooKassa) me(*http.Request, []byte) answer {
 func (y *yooKassa) pay(r *http.Request, body []byte) answer {
 	var in struct {
 		Amount       yooKassaAmount `json:"amount"`
+		Capture      bool           `json:"capture"`
+		Description  string         `json:"description"`
 		Confirmation struct {
+			Type      string `json:"type"`
 			ReturnURL string `json:"return_url"`
 		} `json:"confirmation"`
 		Metadata struct {
@@ -75,14 +85,21 @@ func (y *yooKassa) pay(r *http.Request, body []byte) answer {
 		return yooKassaError(http.StatusBadRequest, "invalid_request", "Idempotence-Key")
 	case json.Unmarshal(body, &in) != nil || !amountRe.MatchString(in.Amount.Value) || in.Amount.Currency == "":
 		return yooKassaError(http.StatusBadRequest, "invalid_request", "amount")
-	case in.Confirmation.ReturnURL == "":
-		return yooKassaError(http.StatusBadRequest, "invalid_request", "confirmation.return_url")
+	case in.Confirmation.Type != "redirect" || in.Confirmation.ReturnURL == "":
+		return yooKassaError(http.StatusBadRequest, "invalid_request", "confirmation")
+	case !in.Capture:
+		// YooKassa would hold the money until somebody takes it, and nobody here does.
+		return yooKassaError(http.StatusBadRequest, "invalid_request", "capture")
+	case tooLong(in.Description, yooKassaTextMax):
+		return yooKassaError(http.StatusBadRequest, "invalid_request", "description")
 	}
-	if id, again := y.payments[key]; again {
-		return ok(yooKassaPayment(*y.bills.byID[id]))
+	if made, again := y.payments[key]; again && made.body != string(body) {
+		return yooKassaError(http.StatusBadRequest, "invalid_request", "Idempotence-Key")
+	} else if again {
+		return ok(yooKassaPayment(*y.bills.byID[made.id]))
 	}
 	b := y.create(in.Metadata.Payment, in.Amount.Value, in.Amount.Currency)
-	y.payments[key] = b.ID
+	y.payments[key] = yooKassaOnce{string(body), b.ID}
 	return ok(yooKassaPayment(*b))
 }
 
@@ -108,8 +125,10 @@ func (y *yooKassa) refund(r *http.Request, body []byte) answer {
 	case json.Unmarshal(body, &in) != nil || !amountRe.MatchString(in.Amount.Value):
 		return yooKassaError(http.StatusBadRequest, "invalid_request", "amount.value")
 	}
-	if made, again := y.refunds[key]; again {
-		return ok(made)
+	if made, again := y.refunds[key]; again && made.body != string(body) {
+		return yooKassaError(http.StatusBadRequest, "invalid_request", "Idempotence-Key")
+	} else if again {
+		return ok(yooKassaRefund(made.id, in.Payment, in.Amount))
 	}
 	b := y.bills.byID[in.Payment]
 	if b == nil || b.Status != y.words.paid {
@@ -120,9 +139,13 @@ func (y *yooKassa) refund(r *http.Request, body []byte) answer {
 		return yooKassaError(http.StatusBadRequest, "invalid_request", "amount.value")
 	}
 	b.Refunded, b.Changed = total.FloatString(2), y.now()
-	made := object{"id": y.newID(), "status": "succeeded", "payment_id": b.ID, "amount": in.Amount}
+	made := yooKassaOnce{string(body), y.newID()}
 	y.refunds[key] = made
-	return ok(made)
+	return ok(yooKassaRefund(made.id, b.ID, in.Amount))
+}
+
+func yooKassaRefund(id, payment string, amount yooKassaAmount) object {
+	return object{"id": id, "status": "succeeded", "payment_id": payment, "amount": amount}
 }
 
 // sum is a sum of amountRe, zero for none.
@@ -146,7 +169,7 @@ func yooKassaNotice(_ account, b bill) (notice, bool) {
 	switch {
 	case b.Refunded != "":
 		event = "refund.succeeded"
-		about = object{"id": "rf-" + b.ID, "payment_id": b.ID, "status": "succeeded", "amount": yooKassaAmount{Value: b.Refunded, Currency: b.Currency}}
+		about = yooKassaRefund("rf-"+b.ID, b.ID, yooKassaAmount{Value: b.Refunded, Currency: b.Currency})
 	case b.Status == "pending":
 		return notice{}, false
 	}
@@ -156,7 +179,7 @@ func yooKassaNotice(_ account, b bill) (notice, bool) {
 // jsonNotice is a notification with a JSON body and no signature yet.
 func jsonNotice(body any) (notice, bool) {
 	encoded, err := json.Marshal(body)
-	return notice{header: http.Header{"Content-Type": {"application/json"}}, body: encoded}, err == nil
+	return notice{header: http.Header{"Content-Type": {typeJSON}}, body: encoded}, err == nil
 }
 
 // jsonNumber writes a sum as a JSON number: digits as they are, without the zeros in front.

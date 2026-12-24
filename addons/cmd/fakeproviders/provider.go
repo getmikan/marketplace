@@ -3,10 +3,12 @@ package main
 import (
 	"io"
 	"log/slog"
+	"mime"
 	"net/http"
 	"path"
 	"sync"
 	"time"
+	"unicode/utf8"
 )
 
 // bodyMax bounds a request to a provider: the longest one of an adapter is a few KiB.
@@ -23,6 +25,8 @@ type provider struct {
 	needs  []string
 	signer string
 	words  words
+	// takes is the Content-Type of what the API is sent.
+	takes string
 	// routes are the methods of the API by the patterns of http.ServeMux.
 	routes map[string]handler
 	// known tells whether a request has the key of the shop; stranger is the answer when it has not,
@@ -90,9 +94,22 @@ func (p *provider) answer(r *http.Request, body []byte, h handler) (a answer, si
 		return answer{status: p.outage.Status, body: raw(p.outage.Body)}, false
 	case p.shop.Credentials == nil || !p.known(r):
 		return p.stranger, false
+	case len(body) > 0 && !p.reads(r):
+		return answer{status: http.StatusUnsupportedMediaType}, false
 	}
 	return h(r, body), false
 }
+
+func (p *provider) reads(r *http.Request) bool {
+	kind, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	return err == nil && kind == p.takes
+}
+
+// descriptionMax is how many characters of a description Cardlink, Platega and RollyPay take.
+const descriptionMax = 255
+
+// tooLong tells whether a text has more than most characters.
+func tooLong(text string, most int) bool { return utf8.RuneCountInString(text) > most }
 
 // create opens a bill for a request to the API.
 func (p *provider) create(order, amount, currency string) *bill {
