@@ -178,7 +178,7 @@ func TestLooked(t *testing.T) {
 		}, []string{"github.com/acme-inc/shop"}},
 		"another repository": {func(t *testing.T) *author {
 			return newAuthor("acme/again", 2, 100).release(t, "acme/shop", "1.1.0", "acme", nil)
-		}, []string{"another repository, github.com/acme/again"}},
+		}, []string{"another repository, github.com/acme/again with id 2"}},
 		"built from the code of others": {func(t *testing.T) *author {
 			return newAuthor("acme/shop", 1, 100).release(t, "acme/shop", "1.1.0", "acme", fields{"source": fields{"repo": "github.com/other/shop", "commit": trustdoc.ZeroCommit}})
 		}, []string{"github.com/other/shop"}},

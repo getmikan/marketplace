@@ -81,6 +81,10 @@ func TestPullRequests(t *testing.T) {
 	if len(p.Commit)+len(p.Reviews) != 0 || !strings.Contains(p.text(), "nothing needs a look any more") {
 		t.Errorf("an open one that is needed no more: %+v", p)
 	}
+	p = w.run(a.release(t, "acme/shop", "0.9.0", "acme", nil))
+	if len(p.Commit)+len(p.Reviews) != 0 || !strings.Contains(p.text(), "#7 has an earlier release, do not merge it") {
+		t.Errorf("an open one, and a release that is refused: %+v", p)
+	}
 
 	w.prs = github.PullRequests{Rejected: map[string]int{Branch(1): 7, Branch(2): 8}}
 	p = w.run(a.release(t, "acme/shop", "1.1.0", "acme", host), newAuthor("other/tool", 2, 200).release(t, "other/tool", "1.0.0", "other", nil))

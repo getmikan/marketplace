@@ -120,7 +120,7 @@ func (r *run) take(id int64, rd Read) {
 	}
 	next, err := r.tree.judge(rd.Source, r.now)
 	if err != nil {
-		r.say(name, true, "%v", err)
+		r.refuse(name, pr, err)
 		return
 	}
 	switch {
@@ -132,7 +132,7 @@ func (r *run) take(id int64, rd Read) {
 		return
 	}
 	if _, err := r.after(next); err != nil {
-		r.say(name, true, "the registry would not hold with it: %v", err)
+		r.refuse(name, pr, err)
 		return
 	}
 	r.plan.Reviews = append(r.plan.Reviews, github.Review{Branch: branch, PR: pr, Files: next.files,
@@ -142,6 +142,16 @@ func (r *run) take(id int64, rd Read) {
 		return
 	}
 	r.say(name, false, "pull request: %s", strings.Join(next.why, "; "))
+}
+
+// refuse says why nothing of the release is taken. A pull request that is open has an earlier one,
+// which may be refused by now for the same reason.
+func (r *run) refuse(name string, pr int, err error) {
+	if pr != 0 {
+		r.say(name, true, "#%d has an earlier release, do not merge it: %v", pr, err)
+		return
+	}
+	r.say(name, true, "%v", err)
 }
 
 // idle is a repository with nothing to do for it, or one whose pull request asks for what the author
@@ -160,7 +170,7 @@ func (r *run) idle(name string, pr int, next proposal) {
 func (r *run) commit(name string, next proposal) {
 	tree, err := r.after(next)
 	if err != nil {
-		r.say(name, true, "the registry would not hold with it: %v", err)
+		r.refuse(name, 0, err)
 		return
 	}
 	r.tree = tree
@@ -173,8 +183,11 @@ func (r *run) commit(name string, next proposal) {
 // author uploads must not stop the registry for all.
 func (r *run) after(next proposal) (*Tree, error) {
 	tree, err := r.tree.with(next.files)
-	if err != nil {
-		return nil, err
+	if err == nil {
+		err = tree.Check(r.now)
 	}
-	return tree, tree.Check(r.now)
+	if err != nil {
+		return nil, fmt.Errorf("the registry would not hold with it: %w", err)
+	}
+	return tree, nil
 }
