@@ -86,18 +86,31 @@ func (t *tribute) Status(ctx context.Context, c *provider.Call, externalID strin
 	if !ok {
 		return provider.Status{}, provider.BadRequest("external_id is not a Tribute invoice")
 	}
-	e, version, err := book{c.KV}.find(ctx, inv)
+	own, payer, err := book{c.KV}.asked(ctx, inv, t.lost)
 	switch {
 	case err != nil:
 		return provider.Status{}, err
-	case e.Purchase != 0:
-		return paid(ctx, c, inv, e)
-	case e.Currency == "":
-		if e, err = learn(ctx, c, inv, version); err != nil {
+	case payer != nil:
+		if payer.payment != inv.payment {
+			c.Log.Warn("a purchase of an invoice the panel has not got pays another", "purchase_id", payer.Purchase, "product_id", inv.product)
+		}
+		return paid(ctx, c, inv, payer.entry)
+	}
+	e := own.entry
+	if e.Currency == "" {
+		if e, err = learn(ctx, c, inv, own.version); err != nil {
 			return provider.Status{}, err
 		}
 	}
 	return provider.Status{Status: provider.StatusPending, Amount: provider.Money{Minor: e.Amount, Currency: e.Currency}}, nil
+}
+
+// lost tells a purchase whose invoice the panel has not got: the buyer left while it was being made, or the
+// panel went down. It asks about an invoice as soon as a notification names it, and about every open one
+// within the warmup of the adapter.
+func (t *tribute) lost(s slot) bool {
+	now := time.Now()
+	return now.After(t.warmUntil) && s.ends.Sub(now) <= bookTTL-warmup
 }
 
 // learn puts into the book an invoice it does not have, one of the adapter of protocol v1, or the price
