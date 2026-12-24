@@ -78,6 +78,8 @@ secret and never sees its value; the panel cuts it out of the answers too.
 - The panel compares every header of a notification with the keys. A header that has one is
   taken out of `headers`, and `secret_headers` has the name of the secret instead. Nothing the
   sender writes gets into `secret_headers`.
+- While a key of the manifest has no value or has to be entered again, the panel hands over no
+  notification: the provider gets 503 and sends it again.
 - One notification has 8 checks of a signature.
 - While `payment.check` is in hand, `Fetch` uses the keys the admin has just entered.
 - `secrets.hosts` are a subset of `contributes.payment.api_hosts`. A new host in `api_hosts` or
