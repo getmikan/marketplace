@@ -13,3 +13,5 @@
 /tools/ @Miroshka000
 /go.mod @Miroshka000
 /go.sum @Miroshka000
+# Addon protocol v3: its adapters, its catalog and its registry.
+/addons/ @Miroshka000

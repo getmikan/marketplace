@@ -201,6 +201,8 @@ func makeReleasePlan(root string, ms []catalog.Manifest, prev catalog.Index, pat
 		switch {
 		case strings.HasSuffix(file, ".md") || strings.HasSuffix(file, "_test.go"):
 			// Documentation and tests are not inputs to the final adapter binary.
+		case strings.HasPrefix(file, "addons/"):
+			// A module of its own, for addon protocol v3: no image of this catalog copies from it.
 		case len(parts) > 1 && isPackage(parts[0]):
 			changed[parts[1]] = true
 		case file == "go.mod" || file == "go.sum" || strings.HasPrefix(file, "internal/adapter/"):

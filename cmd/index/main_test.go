@@ -333,6 +333,12 @@ func TestReleasePlanOnlyChangedAdapter(t *testing.T) {
 		t.Fatalf("documentation and tests: %+v, %v", p, err)
 	}
 	// The community registry's indexer is in no image.
+	if p, err := makeReleasePlan("../..", ms, prev, []string{"addons/go.mod", "addons/go.sum", "addons/internal/provider/main.go", "addons/payments/rollypay/main.go", "addons/payments/Dockerfile"}); err != nil || len(p.Build) != 0 {
+		t.Fatalf("the module of protocol v3 is no input of these images: %+v, %v", p, err)
+	}
+	if _, err := makeReleasePlan("../..", ms, prev, []string{"addons/go.mod", "go.mod"}); err == nil || !strings.Contains(err.Error(), "bump its version") {
+		t.Fatalf("the root go.mod is an input of every adapter: %v", err)
+	}
 	if p, err := makeReleasePlan("../..", ms, prev, []string{"cmd/community/main.go", "internal/community/sync.go"}); err != nil || len(p.Build) != 0 {
 		t.Fatalf("the community indexer: %+v, %v", p, err)
 	}

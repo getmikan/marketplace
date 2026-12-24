@@ -46,7 +46,7 @@ updates:
       tools:
         patterns: ["*"]
   - package-ecosystem: gomod
-    directory: /
+    directories: ["/", "/addons"]
     schedule:
       interval: weekly
     cooldown:

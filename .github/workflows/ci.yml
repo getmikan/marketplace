@@ -41,6 +41,35 @@ jobs:
       - id: list
         run: echo "adapters=$(go run ./cmd/index list)" >> "$GITHUB_OUTPUT"
 
+  # The module of addon protocol v3. It is built from its own directory alone, as its images
+  # are: nothing in it may lean on the root module.
+  addons:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: addons
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: addons/go.mod
+          cache-dependency-path: addons/go.sum
+      - name: gofmt
+        run: |
+          unformatted="$(gofmt -l .)"
+          if [ -n "$unformatted" ]; then echo "not gofmt-ed:"; echo "$unformatted"; exit 1; fi
+      - name: go.mod is tidy
+        run: go mod tidy -diff
+      - run: go vet ./...
+      - run: go test -race -count=1 ./...
+      - name: builds without the root of the repository
+        run: |
+          cp -R . "$RUNNER_TEMP/addons"
+          cd "$RUNNER_TEMP/addons"
+          go build ./...
+
   # The plan release.yml makes once the pull request is merged, from the last signed catalog:
   # a changed image input at its old version, a new base image from dependabot among them,
   # fails here rather than the release on main.
