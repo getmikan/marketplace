@@ -21,3 +21,49 @@ cd addons
 go vet ./...
 go test ./...
 ```
+
+## The catalog
+
+An addon is `payments/<id>/` or `tools/<id>/` with a `mikan.addon.json`. The manifest there is a
+template: `runtime.digest`, `source.commit` and `publisher.key` are zeros, which only the release
+fills in.
+
+```json
+"commit": "0000000000000000000000000000000000000000"
+"digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+"key": "ed25519:MCowBQYDK2VwAyEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+```
+
+An addon built from another repository has a `source.json` with its `repo`, `commit` and
+`version` next to the manifest. Raise the version with every change of an image or a manifest:
+one that is published never changes. The catalog keeps ten versions of an addon.
+
+`cmd/catalog` plans, builds, signs and checks a release (`go doc ./cmd/catalog`). A release comes
+out when an addon has a new version, when one of these files or the bot's ceiling in `spec/`
+changes, and when the root has less than 60 days left:
+
+- `revoked.v3.json` takes back a version, a whole addon (`refs`) or a key, and sets the oldest
+  version that may run (`min_safe`). An addon that is published goes away only by a line in
+  `refs`: servers stop what is gone from the root. A key that is revoked hands its place to no
+  other: servers then wait for a mikan with the new key of getmikan in it.
+
+  ```json
+  {
+    "keys": [{"fp": "SHA256:…", "reason": "key leaked", "at": "2027-01-10T00:00:00Z"}],
+    "refs": [{"ref": "getmikan/rollypay", "reason": "the provider closed", "at": "2027-02-01T00:00:00Z"}],
+    "versions": [{"ref": "getmikan/telegram", "version": "3.0.0", "reason": "token in the log", "at": "2027-02-20T12:00:00Z"}],
+    "min_safe": {"getmikan/telegram": "3.0.1"}
+  }
+  ```
+- `timestamp-keys.v3.json` has the public keys of the catalog's freshness, one to four, as
+  `openssl pkey -in key.pem -pubout | go run ./cmd/catalog fingerprint` prints them. To change
+  the key, add the new one here, publish a root, change `MARKETPLACE_TIMESTAMP_KEY`, then drop
+  the old one.
+- `mikan.publisher.rotate.json` with its `.sig`, once there is one, changes the key of getmikan:
+  `mikan-addon rotate` writes them, and `MARKETPLACE_PUBLISHER_KEY` becomes the new key.
+
+`root-floor.v3.json` names the newest root the reviewer has approved. The freshness is signed for
+no root below it, and the next release does not start from one: so a token that may write releases
+cannot bring back an old catalog. `catalog build` prints the line for each root it signs: put it
+here by a pull request once the release is out. Until that is done after the first release, no
+other can be planned.

@@ -169,10 +169,10 @@ func timeOf(text string) time.Time {
 	return t
 }
 
-// checkTerm refuses an end further ahead than a document of the kind may name.
-func checkTerm(expires string, term time.Duration, now time.Time) *flaw {
-	return need(!timeOf(expires).After(now.Add(term+clockSkew)), "/expires",
-		fmt.Sprintf("%s is over %d days ahead", expires, term/day))
+// checkExpires wants an end no further ahead than a document of the kind may name.
+func checkExpires(expires string, term time.Duration, now time.Time) *flaw {
+	return firstFlaw(checkTime("/expires", expires),
+		need(!timeOf(expires).After(now.Add(term+clockSkew)), "/expires", fmt.Sprintf("%s is over %d days ahead", expires, term/day)))
 }
 
 // checkNotEnded refuses a document that is out of date for every server.
