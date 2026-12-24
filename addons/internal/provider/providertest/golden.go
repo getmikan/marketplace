@@ -22,7 +22,8 @@ type Golden struct {
 	Settings map[string]any    `json:"settings"`
 	Secrets  map[string]string `json:"secrets"`
 	// Body is the body of the request to v1 without its settings: an amount is in hundredths with
-	// the currency beside it, and the body of a notification is base64 in "body".
+	// the currency beside it, and the body of a notification is base64 in "body". Play makes the item of
+	// v3 of it.
 	Body json.RawMessage `json:"body"`
 	// Provider is every request to the provider, in order, with what it answered.
 	Provider []Exchange `json:"provider"`
@@ -37,8 +38,8 @@ type Exchange struct {
 	Method string `json:"method"`
 	// URL is the address at the provider's own host, https and with the query as it was sent.
 	URL string `json:"url"`
-	// Headers are those the adapter set, the one with the key too. What an HTTP client adds by itself
-	// (Host, User-Agent, Accept-Encoding, Content-Length, Connection) is not compared.
+	// Headers are those the adapter set, and the one with the key. What an HTTP client adds by itself on
+	// the way out, such as Content-Length and Accept-Encoding, is not here.
 	Headers Headers        `json:"headers,omitempty"`
 	Body    string         `json:"body,omitempty"`
 	Answer  ProviderAnswer `json:"answer"`

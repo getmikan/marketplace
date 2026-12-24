@@ -60,6 +60,7 @@ type Panel struct {
 	bootstrap string // the file
 	journal   journal
 	closed    chan struct{}
+	quiet     bool          // the journal is not for the output of the test
 	fetches   chan struct{} // the places of net/fetch
 	kv        KV
 
@@ -141,7 +142,7 @@ func (p *Panel) close() {
 	p.server.Close()
 	if where := p.leakIn([]byte(p.Journal())); where != "" {
 		p.t.Errorf("providertest: the journal of the adapter has the value of a secret (%s)", where)
-	} else if p.t.Failed() {
+	} else if p.t.Failed() && !p.quiet {
 		p.t.Logf("the journal of the adapter:\n%s", p.Journal())
 	}
 }
