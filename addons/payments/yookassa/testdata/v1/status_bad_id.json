@@ -1,12 +1,12 @@
 {
   "name": "status_bad_id",
+  "op": "status",
   "settings": {
     "shop_id": "123456"
   },
   "secrets": {
     "secret_key": "live_ykSECRETvalue000"
   },
-  "op": "status",
   "body": {
     "external_id": "../me"
   },

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"flag"
 	"io"
+	"io/fs"
 	"log/slog"
 	"maps"
 	"net/http"
@@ -31,41 +32,32 @@ import (
 //	go test ./payments/... -run TestGolden -update
 var update = flag.Bool("update", false, "write the goldens instead of comparing with them")
 
-// golden is one file. Its step is what is compared; before are the steps that led to it, in order, on
-// the same run of the adapter. The body of a step is that of the item payment.<op> of protocol v3,
-// without settings and secrets, which are the same in every item of the file.
+// golden is one call, in the form addons/internal/provider/providertest reads (golden.go): a file has
+// one, or a list of them, played in order on the same run of the adapter.
 type golden struct {
 	Name     string            `json:"name"`
+	Op       string            `json:"op"` // check, invoice, status, webhook or refund
 	Settings map[string]any    `json:"settings"`
-	Secrets  map[string]string `json:"secrets"` // invented, by the name of the secret
-	// Ignore are headers of the requests that are new each time: present, with any value.
-	Ignore []string     `json:"ignore,omitempty"`
-	Before []goldenStep `json:"before,omitempty"`
-	goldenStep
-}
-
-type goldenStep struct {
-	// Wait is how long passed since the step before, or since the start of the adapter.
-	Wait     string         `json:"wait,omitempty"`
-	Op       string         `json:"op"` // check, invoice, status, webhook or refund
-	Body     map[string]any `json:"body"`
-	Provider []exchange     `json:"provider"` // in order; empty: the provider is not asked
-	V1       v1Answer       `json:"v1"`
+	Secrets  map[string]string `json:"secrets"` // invented, by the name of the setting
+	Body     map[string]any    `json:"body"`    // of the request to the adapter, without the settings
+	Provider []exchange        `json:"provider"`
+	Ignore   []string          `json:"ignore,omitempty"`
+	V1       v1Answer          `json:"v1"`
 }
 
 type exchange struct {
 	Method  string            `json:"method"`
 	URL     string            `json:"url"`
-	Headers map[string]string `json:"headers"` // all the adapter sets, names as net/http writes them
-	Body    string            `json:"body"`
+	Headers map[string]string `json:"headers,omitempty"` // those the adapter sets
+	Body    string            `json:"body,omitempty"`
 	Answer  answer            `json:"answer"`
 }
 
 // answer is the provider's. Status 0: no answer, the connection failed.
 type answer struct {
 	Status  int               `json:"status"`
-	Headers map[string]string `json:"headers"`
-	Body    string            `json:"body"`
+	Headers map[string]string `json:"headers,omitempty"`
+	Body    string            `json:"body,omitempty"`
 }
 
 type v1Answer struct {
@@ -73,26 +65,21 @@ type v1Answer struct {
 	Body   json.RawMessage `json:"body"`
 }
 
+// scenario is a file. A name with a directory in it is of a run with an uptime of its own: a golden
+// says nothing of the time, so what depends on it is kept apart.
 type scenario struct {
 	name     string
 	settings map[string]any    // nil: goldenSettings
 	secrets  map[string]string // nil: goldenSecrets
-	before   []step
+	uptime   time.Duration     // since the start of the adapter
+	before   []step            // what led to the step
 	step
 }
 
 type step struct {
-	wait    time.Duration
 	op      string
 	body    map[string]any
 	answers []answer // one for each request the adapter is to make
-}
-
-// money is an amount as the items of protocol v3 write it.
-type money struct {
-	Minor    int64  `json:"minor"`
-	Currency string `json:"currency"`
-	Exp      int    `json:"exp"`
 }
 
 func reply(status int, body string) answer {
@@ -103,7 +90,8 @@ func reply(status int, body string) answer {
 	return answer{Status: status, Headers: map[string]string{"Content-Type": contentType}, Body: body}
 }
 
-func unreachable() answer { return answer{Headers: map[string]string{}} }
+// unreachable is no answer: the connection failed.
+func unreachable() answer { return answer{} }
 
 // each is s with every one of last as the provider's last answer, named by it.
 func each(name string, s step, last ...answer) []scenario {
@@ -123,14 +111,10 @@ func each(name string, s step, last ...answer) []scenario {
 	return all
 }
 
-// with is a copy of m with the pairs of name and value in kv; a nil value takes the name out.
+// with is a copy of m with the pairs of name and value in kv.
 func with(m map[string]any, kv ...any) map[string]any {
 	m = maps.Clone(m)
 	for i := 0; i < len(kv); i += 2 {
-		if kv[i+1] == nil {
-			delete(m, kv[i].(string))
-			continue
-		}
 		m[kv[i].(string)] = kv[i+1]
 	}
 	return m
@@ -139,14 +123,15 @@ func with(m map[string]any, kv ...any) map[string]any {
 func TestGolden(t *testing.T) {
 	recorded := map[string]bool{}
 	for _, s := range goldenScenarios() {
-		if recorded[s.name+".json"] {
+		path := filepath.Join(goldenDir(t), filepath.FromSlash(s.name)+".json")
+		if recorded[path] {
 			t.Fatalf("two scenarios are named %s", s.name)
 		}
-		recorded[s.name+".json"] = true
-		t.Run(s.name, func(t *testing.T) { compareGolden(t, record(t, s)) })
+		recorded[path] = true
+		t.Run(s.name, func(t *testing.T) { compareGolden(t, path, record(t, s)) })
 	}
 	for _, path := range goldenFiles(t) {
-		if recorded[filepath.Base(path)] {
+		if recorded[path] {
 			continue
 		}
 		if !*update {
@@ -157,7 +142,10 @@ func TestGolden(t *testing.T) {
 	}
 }
 
-// Every code the adapter's README names is in a golden: "<id>_<…>" stands for any code so begun.
+// codeRecorded finds the codes of the answers of v1: in the bodies of the provider the quotes are escaped.
+var codeRecorded = regexp.MustCompile(`"code": "([a-z0-9_]+)"`)
+
+// Every code the adapter's README names is in a golden: "<id>_<...>" stands for any code so begun.
 func TestGoldenCodes(t *testing.T) {
 	readme, err := os.ReadFile("README.md")
 	if err != nil {
@@ -169,23 +157,17 @@ func TestGoldenCodes(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		var g struct {
-			V1 struct{ Body struct{ Code string } }
+		for _, m := range codeRecorded.FindAllSubmatch(raw, -1) {
+			recorded = append(recorded, string(m[1]))
 		}
-		if err := json.Unmarshal(raw, &g); err != nil {
-			t.Fatalf("%s: %v", path, err)
-		}
-		recorded = append(recorded, g.V1.Body.Code)
 	}
 	named := regexp.MustCompile("`(bad_[a-z]+|not_found|provider_unavailable|"+goldenManifest(t).ID+"_[^`]+)`").FindAllSubmatch(readme, -1)
 	if len(named) == 0 {
 		t.Fatal("README.md names no code")
 	}
 	for _, m := range named {
-		code, rest, open := strings.Cut(string(m[1]), "<")
-		if !slices.ContainsFunc(recorded, func(c string) bool {
-			return c == code || open && rest != "" && strings.HasPrefix(c, code) && c != code
-		}) {
+		code, _, open := strings.Cut(string(m[1]), "<")
+		if !slices.ContainsFunc(recorded, func(c string) bool { return c == code || open && strings.HasPrefix(c, code) }) {
 			t.Errorf("no golden answers %s", m[1])
 		}
 	}
@@ -219,23 +201,32 @@ func goldenDir(t *testing.T) string {
 
 func goldenFiles(t *testing.T) []string {
 	t.Helper()
-	paths, err := filepath.Glob(filepath.Join(goldenDir(t), "*.json"))
+	var paths []string
+	err := filepath.WalkDir(goldenDir(t), func(path string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			paths = append(paths, path)
+		}
+		return err
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	return paths
 }
 
-func compareGolden(t *testing.T, g golden) {
+func compareGolden(t *testing.T, path string, calls []golden) {
 	t.Helper()
+	var file any = calls
+	if len(calls) == 1 {
+		file = calls[0]
+	}
 	var got bytes.Buffer
 	enc := json.NewEncoder(&got)
 	enc.SetEscapeHTML(false)
 	enc.SetIndent("", "  ")
-	if err := enc.Encode(g); err != nil {
+	if err := enc.Encode(file); err != nil {
 		t.Fatal(err)
 	}
-	path := filepath.Join(goldenDir(t), g.Name+".json")
 	if *update {
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 			t.Fatal(err)
@@ -254,15 +245,14 @@ func compareGolden(t *testing.T, g golden) {
 	}
 }
 
-// record runs s on an adapter that has just started.
-func record(t *testing.T, s scenario) golden {
+// record runs s on an adapter of its own.
+func record(t *testing.T, s scenario) []golden {
 	t.Helper()
-	g := golden{Name: s.name, Settings: s.settings, Secrets: s.secrets, Ignore: goldenIgnore}
-	if g.Settings == nil {
-		g.Settings = goldenSettings
+	if s.settings == nil {
+		s.settings = goldenSettings
 	}
-	if g.Secrets == nil {
-		g.Secrets = goldenSecrets
+	if s.secrets == nil {
+		s.secrets = goldenSecrets
 	}
 	now := time.Date(2026, 12, 24, 10, 0, 0, 0, time.UTC)
 	provider := &scriptedProvider{t: t}
@@ -273,18 +263,21 @@ func record(t *testing.T, s scenario) golden {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var done []goldenStep
-	for _, st := range append(slices.Clone(s.before), s.step) {
-		now = now.Add(st.wait)
-		done = append(done, provider.run(h, g, st))
+	now = now.Add(s.uptime)
+	var calls []golden
+	for i, st := range append(slices.Clone(s.before), s.step) {
+		call := provider.run(h, s, st)
+		if len(s.before) > 0 {
+			call.Name += "_" + strconv.Itoa(i+1)
+		}
+		calls = append(calls, call)
 	}
-	g.Before, g.goldenStep = done[:len(done)-1], done[len(done)-1]
-	for name, value := range g.Secrets {
+	for name, value := range s.secrets {
 		if strings.Contains(logs.String(), value) {
 			t.Errorf("the value of %s is in the log", name)
 		}
 	}
-	return g
+	return calls
 }
 
 // scriptedProvider is the provider: it notes what it is asked and gives the answers of the step.
@@ -294,31 +287,32 @@ type scriptedProvider struct {
 	asked   []exchange
 }
 
-func (p *scriptedProvider) run(h http.Handler, g golden, s step) goldenStep {
+func (p *scriptedProvider) run(h http.Handler, s scenario, st step) golden {
 	p.t.Helper()
-	p.answers, p.asked = s.answers, []exchange{}
-	path := map[string]string{"check": "/v1/check", "invoice": "/v1/invoices", "status": "/v1/status", "webhook": "/v1/webhook", "refund": "/v1/refund"}[s.op]
-	raw, err := json.Marshal(v1Request(g, s))
+	p.answers, p.asked = st.answers, []exchange{}
+	settings := maps.Clone(s.settings)
+	for name, value := range s.secrets {
+		settings[name] = value
+	}
+	raw, err := json.Marshal(with(st.body, "settings", settings))
 	if err != nil {
 		p.t.Fatal(err)
 	}
+	path := map[string]string{"check": "/v1/check", "invoice": "/v1/invoices", "status": "/v1/status", "webhook": "/v1/webhook", "refund": "/v1/refund"}[st.op]
 	r := httptest.NewRequest(http.MethodPost, path, bytes.NewReader(raw))
 	r.Header.Set("Authorization", "Bearer "+token)
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, r)
 	if len(p.answers) != 0 {
-		p.t.Errorf("%s: the provider was not asked for %d of its answers", s.op, len(p.answers))
+		p.t.Errorf("%s: the provider was not asked for %d of its answers", st.op, len(p.answers))
 	}
-	for name, value := range g.Secrets {
+	for name, value := range s.secrets {
 		if strings.Contains(w.Body.String(), value) {
-			p.t.Errorf("%s: the value of %s is in the answer to the panel", s.op, name)
+			p.t.Errorf("%s: the value of %s is in the answer to the panel", st.op, name)
 		}
 	}
-	done := goldenStep{Op: s.op, Body: s.body, Provider: p.asked, V1: v1Answer{Status: w.Code, Body: w.Body.Bytes()}}
-	if s.wait != 0 {
-		done.Wait = s.wait.String()
-	}
-	return done
+	return golden{Name: s.name, Op: st.op, Settings: s.settings, Secrets: s.secrets, Body: st.body, Provider: p.asked,
+		Ignore: goldenIgnore, V1: v1Answer{Status: w.Code, Body: w.Body.Bytes()}}
 }
 
 func (p *scriptedProvider) RoundTrip(r *http.Request) (*http.Response, error) {
@@ -361,34 +355,7 @@ func (p *scriptedProvider) RoundTrip(r *http.Request) (*http.Response, error) {
 	return w.Result(), nil
 }
 
-// v1Request is the request of protocol v1 that asks what the item of protocol v3 does.
-func v1Request(g golden, s step) map[string]any {
-	settings := maps.Clone(g.Settings)
-	for name, value := range g.Secrets {
-		settings[name] = value
-	}
-	req := with(s.body, "settings", settings)
-	if amount, ok := req["amount"].(money); ok {
-		req["amount"], req["currency"] = amount.Minor, amount.Currency
-	}
-	if s.op == "webhook" {
-		req["body"] = req["body_base64"]
-		headers := maps.Clone(req["headers"].(map[string][]string))
-		for header, secret := range req["secret_headers"].(map[string]string) {
-			headers[header] = []string{g.Secrets[secret]}
-		}
-		req["headers"] = headers
-	}
-	return req
-}
-
-// notification is the body of a webhook item; signed headers come as the provider writes their values.
-func notification(ip, body string, headers map[string][]string, secretHeaders map[string]string) map[string]any {
-	if headers == nil {
-		headers = map[string][]string{}
-	}
-	if secretHeaders == nil {
-		secretHeaders = map[string]string{}
-	}
-	return map[string]any{"remote_ip": ip, "headers": headers, "secret_headers": secretHeaders, "body_base64": []byte(body)}
+// notification is the body of a webhook as the panel hands it over.
+func notification(ip, body string, headers map[string][]string) map[string]any {
+	return map[string]any{"remote_ip": ip, "headers": headers, "body": []byte(body)}
 }

@@ -1,18 +1,15 @@
 {
   "name": "invoice_long_description",
+  "op": "invoice",
   "settings": {
     "shop_id": "123456"
   },
   "secrets": {
     "secret_key": "live_ykSECRETvalue000"
   },
-  "op": "invoice",
   "body": {
-    "amount": {
-      "minor": 19900,
-      "currency": "RUB",
-      "exp": 2
-    },
+    "amount": 19900,
+    "currency": "RUB",
     "description": "Месяц <1&2> Месяц <1&2> Месяц <1&2> Месяц <1&2> Месяц <1&2> Месяц <1&2> Месяц <1&2> Месяц <1&2> Месяц <1&2> Месяц <1&2> Месяц <1&2> Месяц <1&2> Месяц <1&2> Месяц <1&2> Месяц <1&2> Месяц <1&2> Месяц <1&2> Месяц <1&2> Месяц <1&2> Месяц <1&2> ",
     "idempotency_key": "mikan-4217",
     "payment_id": 4217,

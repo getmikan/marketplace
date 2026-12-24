@@ -1,18 +1,15 @@
 {
   "name": "invoice_not_json",
+  "op": "invoice",
   "settings": {
     "shop_id": "123456"
   },
   "secrets": {
     "secret_key": "live_ykSECRETvalue000"
   },
-  "op": "invoice",
   "body": {
-    "amount": {
-      "minor": 19900,
-      "currency": "RUB",
-      "exp": 2
-    },
+    "amount": 19900,
+    "currency": "RUB",
     "description": "VPN · Месяц",
     "idempotency_key": "mikan-4217",
     "payment_id": 4217,
