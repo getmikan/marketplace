@@ -21,19 +21,34 @@ import (
 const codeBadSettings = "bad_settings"
 
 // Replay plays every golden of dir, without its folders, against an adapter: each file is a test on a
-// panel and a run of its own. A golden the adapter departs from on purpose is played by LoadGoldens
-// and Play, with what it is to be instead.
+// panel and a run of its own.
 func Replay(t *testing.T, manifest []byte, dir string, run Run) {
+	t.Helper()
+	ReplayBut(t, manifest, dir, run, nil)
+}
+
+// ReplayBut is Replay for an adapter that departs from its v1 on purpose: instead has what the goldens
+// it names are to come to, in place of the answer of v1.
+func ReplayBut(t *testing.T, manifest []byte, dir string, run Run, instead map[string]V1Answer) {
 	t.Helper()
 	files, err := filepath.Glob(filepath.Join(dir, "*.json"))
 	if err != nil || len(files) == 0 {
 		t.Fatalf("providertest: no goldens in %s (%v)", dir, err)
 	}
+	for name := range instead {
+		if !slices.Contains(files, filepath.Join(dir, name+".json")) {
+			t.Errorf("providertest: no golden %s in %s to depart from", name, dir)
+		}
+	}
 	for _, file := range files {
-		t.Run(strings.TrimSuffix(filepath.Base(file), ".json"), func(t *testing.T) {
+		name := strings.TrimSuffix(filepath.Base(file), ".json")
+		t.Run(name, func(t *testing.T) {
 			goldens, err := LoadGoldens(file)
 			if err != nil {
 				t.Fatal(err)
+			}
+			if answer, departs := instead[name]; departs {
+				goldens[len(goldens)-1].V1 = answer
 			}
 			Play(t, manifest, goldens, run)
 		})

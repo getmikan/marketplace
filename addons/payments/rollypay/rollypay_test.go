@@ -5,9 +5,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
-	"path/filepath"
 	"regexp"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -56,26 +54,10 @@ func order() map[string]any {
 }
 
 // v1 took a payment somebody else is making or has made for an order the panel only now opens.
-var notOurs = []string{"invoice_again_processing", "invoice_again_paid"}
-
 func TestGoldens(t *testing.T) {
-	files, err := filepath.Glob("testdata/v1/*.json")
-	if err != nil || len(files) == 0 {
-		t.Fatalf("no goldens (%v)", err)
-	}
-	for _, file := range files {
-		name := strings.TrimSuffix(filepath.Base(file), ".json")
-		t.Run(name, func(t *testing.T) {
-			goldens, err := providertest.LoadGoldens(file)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if slices.Contains(notOurs, name) {
-				goldens[0].V1 = providertest.V1Answer{Status: http.StatusUnprocessableEntity, Body: json.RawMessage(`{"code":"rollypay_order_exists"}`)}
-			}
-			providertest.Play(t, manifestJSON, goldens, run)
-		})
-	}
+	notOurs := providertest.V1Answer{Status: http.StatusUnprocessableEntity, Body: json.RawMessage(`{"code":"rollypay_order_exists"}`)}
+	providertest.ReplayBut(t, manifestJSON, "testdata/v1", run,
+		map[string]providertest.V1Answer{"invoice_again_processing": notOurs, "invoice_again_paid": notOurs})
 }
 
 // The payment of an order RollyPay already has is the invoice only when it can be the one of an attempt

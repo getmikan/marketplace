@@ -33,7 +33,33 @@ func run(ctx context.Context, opts ...addon.Option) error {
 }
 
 // The adapter asks Platega for the same as its v1 did, byte for byte, and makes the same of the answers.
-func TestGoldens(t *testing.T) { providertest.Replay(t, manifestJSON, "testdata/v1", run) }
+// But for a confirmed transaction with a fraction of a kopeck in it, which v1 never saw paid.
+func TestGoldens(t *testing.T) {
+	providertest.ReplayBut(t, manifestJSON, "testdata/v1", run, map[string]providertest.V1Answer{
+		"status_fraction_of_kopeck": {Status: http.StatusOK, Body: json.RawMessage(`{"status":"paid","amount":17745,"currency":"RUB"}`)}})
+}
+
+// The fee of 5% on a price with kopecks ends in a fraction of one. The panel wants the price covered, so
+// what is dropped can only be to the shop's favor.
+func TestParseAmount(t *testing.T) {
+	for _, c := range []struct {
+		amount string
+		minor  int64
+		ok     bool
+	}{
+		{"177.6075000000000000", 17760, true},
+		{"198.9999999999999999", 19899, true},
+		{"10.5000000000000000", 1050, true},
+		{"199", 19900, true},
+		{"1.9900e2", 0, false},
+		{"-1.0000", 0, false},
+		{"", 0, false},
+	} {
+		if minor, ok := parseAmount(c.amount); minor != c.minor || ok != c.ok {
+			t.Errorf("%q is %d %t, want %d %t", c.amount, minor, ok, c.minor, c.ok)
+		}
+	}
+}
 
 // newPanel is a panel with the adapter on it and answers for Platega.
 func newPanel(t *testing.T, answers http.HandlerFunc) *providertest.Panel {

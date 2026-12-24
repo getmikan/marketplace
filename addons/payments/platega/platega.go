@@ -182,13 +182,11 @@ func (platega) Status(ctx context.Context, c *provider.Call, externalID string) 
 	return provider.Status{Status: status, Amount: provider.Money{Minor: amount, Currency: res.Details.Currency}}, nil
 }
 
-// parseAmount reads Platega's amount, which comes with sixteen decimals (10.5000000000000000): past the
-// cents only zeros may follow.
+// parseAmount reads Platega's amount, which comes with sixteen decimals (10.5000000000000000) and has the
+// buyer's fee in it: 5% on 169.15 is 177.6075. What is past the kopecks is dropped and never rounded up:
+// an amount short of the price by a part of a kopeck does not cover it.
 func parseAmount(s string) (int64, bool) {
-	if whole, frac, ok := strings.Cut(s, "."); ok && len(frac) > 2 {
-		if strings.Trim(frac[2:], "0") != "" {
-			return 0, false
-		}
+	if whole, frac, ok := strings.Cut(s, "."); ok && len(frac) > 2 && strings.Trim(frac, "0123456789") == "" {
 		s = whole + "." + frac[:2]
 	}
 	return provider.ParseMinor(s)
