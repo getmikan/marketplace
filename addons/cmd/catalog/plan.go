@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -63,7 +64,9 @@ func (c command) plan(args []string) error {
 	if err != nil {
 		return err
 	}
-	p, err := c.makePlan(t, prev, *key, *first, func() ([]string, error) { return c.changed(*root, *base) })
+	p, err := c.makePlan(t, prev, *key, *first, func(commit string) ([]string, error) {
+		return c.changed(*root, cmp.Or(commit, *base))
+	})
 	if err != nil {
 		return err
 	}
@@ -81,6 +84,21 @@ func (c command) plan(args []string) error {
 // previous reads the last release of v3, nil when there is none. Nobody but the reviewer may bring
 // back an old one, so it is held to the floor.
 func (c command) previous(t tree, dir, key string, first bool) (*trustdoc.Set, error) {
+	prev, err := c.lastSet(t.floor, dir, key)
+	if prev == nil || err != nil {
+		return nil, err
+	}
+	if first {
+		return nil, errors.New("-first: the last release has a catalog of v3 already")
+	}
+	if err := t.floor.check(prev.Root.Seq, prev.RootSHA256); err != nil {
+		return nil, fmt.Errorf("the last release: %w", err)
+	}
+	return prev, nil
+}
+
+// lastSet reads the last release of v3, nil when there has been none.
+func (c command) lastSet(f floor, dir, key string) (*trustdoc.Set, error) {
 	pub, err := parseKey(key)
 	if err != nil {
 		return nil, err
@@ -90,25 +108,21 @@ func (c command) previous(t tree, dir, key string, first bool) (*trustdoc.Set, e
 		return nil, err
 	}
 	if len(files) == 0 {
-		if !t.floor.empty() {
-			return nil, fmt.Errorf("%s has no catalog of v3, and %s names root %d: the last release is not here whole", dir, floorFile, t.floor.Seq)
+		if !f.empty() {
+			return nil, fmt.Errorf("%s has no catalog of v3, and %s names root %d: the last release is not here whole", dir, floorFile, f.Seq)
 		}
 		return nil, nil
 	}
-	if first {
-		return nil, errors.New("-first: the last release has a catalog of v3 already")
-	}
-	prev, err := trustdoc.Catalog.OpenSet(files, pub, c.now())
+	last, err := trustdoc.Catalog.OpenSet(files, pub, c.now())
 	if err != nil {
 		return nil, fmt.Errorf("the last release: %w", err)
 	}
-	if err := t.floor.check(prev.Root.Seq, prev.RootSHA256); err != nil {
-		return nil, fmt.Errorf("the last release: %w", err)
-	}
-	return prev, nil
+	return last, nil
 }
 
-func (c command) makePlan(t tree, prev *trustdoc.Set, key string, first bool, changed func() ([]string, error)) (plan, error) {
+// makePlan makes the plan. changed gives the files that differ since a commit, or since the last
+// release for "".
+func (c command) makePlan(t tree, prev *trustdoc.Set, key string, first bool, changed func(commit string) ([]string, error)) (plan, error) {
 	p := plan{Published: prev != nil, First: first, Reasons: []string{}, Build: []image{}}
 	if prev == nil && !first {
 		return p, nil // nothing of v3 comes out before somebody asks for it
@@ -121,11 +135,7 @@ func (c command) makePlan(t tree, prev *trustdoc.Set, key string, first bool, ch
 		return p, err
 	}
 	if prev != nil {
-		paths, err := changed()
-		if err != nil {
-			return p, err
-		}
-		if err := t.checkInputs(due, paths); err != nil {
+		if err := t.checkInputs(prev, due, changed); err != nil {
 			return p, err
 		}
 	}
@@ -199,11 +209,22 @@ func (a addon) checkSame(prev *trustdoc.Set, v trustdoc.Version) error {
 	return nil
 }
 
-// checkInputs refuses a change of what goes into an image that keeps its version.
-func (t tree) checkInputs(due []addon, paths []string) error {
+// checkInputs refuses a change of what goes into an image that keeps its version. An adapter is
+// compared with the commit it was built from: the catalog of protocol v2 is released though the
+// plan of v3 has failed, so the last release may be newer than a change nobody has built. An addon
+// of another repository names no commit of this one and is compared with the last release.
+func (t tree) checkInputs(prev *trustdoc.Set, due []addon, changed func(commit string) ([]string, error)) error {
 	for _, a := range t.addons {
 		if slices.ContainsFunc(due, func(d addon) bool { return d.ref == a.ref }) {
 			continue
+		}
+		var built string
+		if source := prev.Addons[a.ref].Newest().Source; a.commit == "" && source != nil {
+			built = source.Commit
+		}
+		paths, err := changed(built)
+		if err != nil {
+			return err
 		}
 		if i := slices.IndexFunc(paths, a.hasInput); i >= 0 {
 			return fmt.Errorf("%s: %s has changed since version %s was published: raise the version", a.ref, paths[i], a.version)

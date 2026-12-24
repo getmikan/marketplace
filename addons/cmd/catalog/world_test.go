@@ -48,6 +48,7 @@ type world struct {
 	now     time.Time
 	env     map[string]string
 	changed []string
+	bases   []string // what the changes were asked since
 }
 
 // newWorld is a marketplace with an adapter and the bot, that has published nothing.
@@ -104,7 +105,10 @@ func (w *world) bot(version, commit string) {
 func (w *world) run(args ...string) (string, error) {
 	var out bytes.Buffer
 	c := command{now: func() time.Time { return w.now }, env: func(name string) string { return w.env[name] }, in: strings.NewReader(""), out: &out,
-		changed: func(string, string) ([]string, error) { return w.changed, nil }}
+		changed: func(_, base string) ([]string, error) {
+			w.bases = append(w.bases, base)
+			return w.changed, nil
+		}}
 	err := c.run(args)
 	return out.String(), err
 }
@@ -166,6 +170,17 @@ func (w *world) stamp(more ...string) (freshness, error) {
 		err = json.Unmarshal([]byte(out), &f)
 	}
 	return f, err
+}
+
+// carry has the last release go on as it is, and gives the root it says it has.
+func (w *world) carry() (floor, error) {
+	w.dist = w.t.TempDir()
+	var root floor
+	out, err := w.run("copy", "-dir", w.dir, "-key", textOf("catalog"), "-previous", w.prev, "-out", w.dist)
+	if err == nil {
+		err = json.Unmarshal([]byte(out), &root)
+	}
+	return root, err
 }
 
 func (w *world) verify(dir string) error {

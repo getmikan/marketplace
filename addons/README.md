@@ -68,6 +68,32 @@ cannot bring back an old catalog. `catalog build` prints the line for each root 
 here by a pull request once the release is out. Until that is done after the first release, no
 other can be planned.
 
+## The registry of community addons
+
+`cmd/registry` keeps the registry of protocol v3, `v3/` of
+[getmikan/marketplace-community](https://github.com/getmikan/marketplace-community), and signs its
+releases (`go doc ./cmd/registry`). It takes `mikan.addon.json` with its `.sig` from the latest
+release of every repository with the topic `mikan-addon`. The rules are in `internal/registry`:
+
+- The namespace of an addon is the owner of the repository in small letters. The first version pins
+  it to the number of his account on GitHub and to his key. Whoever takes a freed name of GitHub
+  gets neither.
+- A new version that asks for nothing new goes to main by itself, and so does a new key with a
+  rotation the old one signed (`mikan-addon rotate`).
+- A pull request waits for a maintainer when the addon or its author is new, a scope is one the
+  contract wants looked at, a host is new in `egress` or `bot.links`, the key changes without a
+  rotation, or the repository is another one or has another name. Close it with the label
+  `rejected` to turn the change down.
+- Payment providers, the scopes a registry never takes, reserved namespaces, images outside of public
+  registries, older versions and other bytes of a version that is out are refused. The summary of
+  the run says why.
+- An addon never goes away by itself: servers stop what is gone from the root. A repository that is
+  deleted, private or archived leaves the addon as it is. To take one back, add it to `refs` of
+  `v3/revoked.json`, which has the form of `revoked.v3.json` above.
+
+The registry keeps five versions of an addon. Its root lasts seven days, so the job signs it on
+every run, news or not.
+
 ## Tests of the payment adapters
 
 `internal/provider/providertest` is the panel the adapters are tested against. It keeps to the
