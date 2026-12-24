@@ -107,7 +107,16 @@ func (p *Panel) Notify(ctx context.Context, n Notification) (json.RawMessage, er
 			return nil, p.contract.panelFailure(codeUnavailable, fmt.Errorf("a notification waits until the secret %s is entered", name))
 		}
 	}
-	headers, held := p.passed(n.Header, saved.secrets)
+	return p.HandOver(ctx, n)
+}
+
+// HandOver is Notify whatever has become of the secrets: the notification was in the adapter's hands when
+// the panel lost one.
+func (p *Panel) HandOver(ctx context.Context, n Notification) (json.RawMessage, error) {
+	p.mu.Lock()
+	secrets := maps.Clone(p.saved.secrets)
+	p.mu.Unlock()
+	headers, held := p.passed(n.Header, secrets)
 	return p.Do(ctx, kindWebhook, map[string]any{"remote_ip": n.RemoteIP, "headers": headers, "secret_headers": held,
 		"body_base64": base64.StdEncoding.EncodeToString(n.Body)})
 }

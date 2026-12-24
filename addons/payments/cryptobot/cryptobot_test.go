@@ -92,18 +92,17 @@ func TestOddInvoiceInTheList(t *testing.T) {
 	}
 }
 
-// A notification the panel cannot check by the token comes again: a refusal would be its last. The panel
-// hands over none without the token, so the item is one in hand already.
+// A notification the panel cannot check by the token comes again: a refusal would be its last.
 func TestNotificationWithoutAToken(t *testing.T) {
 	p := start(t, nil)
-	signed := map[string]any{"remote_ip": "203.0.113.7", "headers": http.Header{"Crypto-Pay-Api-Signature": {strings.Repeat("ab", 32)}},
-		"secret_headers": map[string]string{}, "body_base64": []byte(`{"update_type":"invoice_paid","payload":{"invoice_id":7}}`)}
+	signed := providertest.Notification{RemoteIP: "203.0.113.7", Header: http.Header{"Crypto-Pay-Api-Signature": {strings.Repeat("ab", 32)}},
+		Body: []byte(`{"update_type":"invoice_paid","payload":{"invoice_id":7}}`)}
 	p.Reenter("token")
-	if got := outcome(p.Do(t.Context(), "payment.webhook", signed)); got != unavailable {
+	if got := outcome(p.HandOver(t.Context(), signed)); got != unavailable {
 		t.Errorf("a token to enter again: %s", got)
 	}
 	p.Save(nil, nil)
-	if got := outcome(p.Do(t.Context(), "payment.webhook", signed)); got != unavailable {
+	if got := outcome(p.HandOver(t.Context(), signed)); got != unavailable {
 		t.Errorf("no token: %s", got)
 	}
 }

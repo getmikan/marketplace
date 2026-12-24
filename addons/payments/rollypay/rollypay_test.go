@@ -111,18 +111,17 @@ func TestNonceIsNewForEachRequest(t *testing.T) {
 	}
 }
 
-// A notification the panel cannot check by the secret comes again: a refusal would be its last. The panel
-// hands over none without the secret, so the item is one in hand already.
+// A notification the panel cannot check by the secret comes again: a refusal would be its last.
 func TestNotificationWithoutASecret(t *testing.T) {
 	p := start(t, nil)
-	signed := map[string]any{"remote_ip": "203.0.113.7", "headers": http.Header{"X-Signature": {strings.Repeat("ab", 32)}, "X-Timestamp": {"1767225600"}},
-		"secret_headers": map[string]string{}, "body_base64": []byte(`{"event_type":"payment.paid","payment_id":"pay_2"}`)}
+	signed := providertest.Notification{RemoteIP: "203.0.113.7", Header: http.Header{"X-Signature": {strings.Repeat("ab", 32)}, "X-Timestamp": {"1767225600"}},
+		Body: []byte(`{"event_type":"payment.paid","payment_id":"pay_2"}`)}
 	p.Reenter("signing_secret")
-	if got := outcome(p.Do(t.Context(), "payment.webhook", signed)); got != unavailable {
+	if got := outcome(p.HandOver(t.Context(), signed)); got != unavailable {
 		t.Errorf("a secret to enter again: %s", got)
 	}
 	p.Save(nil, map[string]string{"api_key": apiKey})
-	if got := outcome(p.Do(t.Context(), "payment.webhook", signed)); got != unavailable {
+	if got := outcome(p.HandOver(t.Context(), signed)); got != unavailable {
 		t.Errorf("no secret: %s", got)
 	}
 }
