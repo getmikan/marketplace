@@ -17,12 +17,13 @@ type Deps struct {
 }
 
 // Main is the whole main of an adapter: it answers the host that asks what is in the image
-// (--mikan-self-check), and otherwise works until the process is told to stop. raw is mikan.addon.json.
-func Main(raw []byte, build func(Deps) Provider) {
-	if addon.SelfCheck(raw) {
+// (--mikan-self-check), and otherwise works until the process is told to stop. template is
+// mikan.addon.json.
+func Main(template []byte, build func(Deps) Provider) {
+	if addon.SelfCheck(Manifest(template)) {
 		return
 	}
-	a, err := assemble(raw, build)
+	a, err := assemble(template, build)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "mikan:", err)
 		os.Exit(1)
@@ -33,8 +34,8 @@ func Main(raw []byte, build func(Deps) Provider) {
 }
 
 // Run works as the adapter until ctx ends: Main for a test, whose opts lead to a panel of its own.
-func Run(ctx context.Context, raw []byte, build func(Deps) Provider, opts ...addon.Option) error {
-	a, err := assemble(raw, build, opts...)
+func Run(ctx context.Context, template []byte, build func(Deps) Provider, opts ...addon.Option) error {
+	a, err := assemble(template, build, opts...)
 	if err != nil {
 		return err
 	}
@@ -42,7 +43,8 @@ func Run(ctx context.Context, raw []byte, build func(Deps) Provider, opts ...add
 }
 
 // assemble makes the addon of an adapter, or tells what in its manifest does not go with it.
-func assemble(raw []byte, build func(Deps) Provider, opts ...addon.Option) (*addon.App, error) {
+func assemble(template []byte, build func(Deps) Provider, opts ...addon.Option) (*addon.App, error) {
+	raw := Manifest(template)
 	m, err := manifest.Parse(raw)
 	if err != nil {
 		return nil, fmt.Errorf("the manifest of the adapter: %w", err)

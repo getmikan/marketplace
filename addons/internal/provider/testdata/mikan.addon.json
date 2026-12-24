@@ -6,7 +6,7 @@
   "description": {"ru": "Адаптер тестов библиотеки", "en": "The adapter of the library's tests"},
   "homepage": "https://github.com/getmikan/marketplace/tree/main/addons/payments",
   "source": {"repo": "github.com/getmikan/marketplace", "commit": "0000000000000000000000000000000000000000"},
-  "publisher": {"ns": "getmikan", "key": "ed25519:MCowBQYDK2VwAyEAPUAXw+hDiVqStwqnTRt+vJyYLM8uxJaMwM1V8Sr0Zgw="},
+  "publisher": {"ns": "getmikan", "key": "ed25519:MCowBQYDK2VwAyEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="},
   "engines": {"addon-api": ">=3.0 <4"},
   "runtime": {
     "type": "container",
