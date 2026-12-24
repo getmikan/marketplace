@@ -1,0 +1,48 @@
+{
+  "name": "invoice_http_403",
+  "settings": {
+    "shop_id": "123456"
+  },
+  "secrets": {
+    "secret_key": "live_ykSECRETvalue000"
+  },
+  "op": "invoice",
+  "body": {
+    "amount": {
+      "minor": 19900,
+      "currency": "RUB",
+      "exp": 2
+    },
+    "description": "VPN · Месяц",
+    "idempotency_key": "mikan-4217",
+    "payment_id": 4217,
+    "return_url": "https://panel.example.com/tg",
+    "webhook_url": "https://panel.example.com/s9Hj/pay/addon/yookassa/tok"
+  },
+  "provider": [
+    {
+      "method": "POST",
+      "url": "https://api.yookassa.ru/v3/payments",
+      "headers": {
+        "Authorization": "Basic MTIzNDU2OmxpdmVfeWtTRUNSRVR2YWx1ZTAwMA==",
+        "Content-Type": "application/json",
+        "Idempotence-Key": "mikan-4217"
+      },
+      "body": "{\"amount\":{\"value\":\"199.00\",\"currency\":\"RUB\"},\"capture\":true,\"confirmation\":{\"return_url\":\"https://panel.example.com/tg\",\"type\":\"redirect\"},\"description\":\"VPN · Месяц\",\"metadata\":{\"mikan_payment_id\":\"4217\"}}",
+      "answer": {
+        "status": 403,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": "{\"type\":\"error\",\"id\":\"ab5a11cd-13cc-4e33-af8b-75a74e18dd09\",\"code\":\"forbidden\",\"description\":\"in words\"}"
+      }
+    }
+  ],
+  "v1": {
+    "status": 422,
+    "body": {
+      "code": "yookassa_forbidden",
+      "message": "YooKassa refused the request (HTTP 403, forbidden)"
+    }
+  }
+}

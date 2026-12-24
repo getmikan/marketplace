@@ -1,0 +1,30 @@
+{
+  "name": "invoice_no_return_url",
+  "settings": {
+    "shop_id": "123456"
+  },
+  "secrets": {
+    "secret_key": "live_ykSECRETvalue000"
+  },
+  "op": "invoice",
+  "body": {
+    "amount": {
+      "minor": 19900,
+      "currency": "RUB",
+      "exp": 2
+    },
+    "description": "VPN · Месяц",
+    "idempotency_key": "mikan-4217",
+    "payment_id": 4217,
+    "return_url": "",
+    "webhook_url": "https://panel.example.com/s9Hj/pay/addon/yookassa/tok"
+  },
+  "provider": [],
+  "v1": {
+    "status": 400,
+    "body": {
+      "code": "bad_request",
+      "message": "return_url is required by YooKassa"
+    }
+  }
+}

@@ -1,0 +1,61 @@
+{
+  "name": "refund_http_401",
+  "settings": {
+    "shop_id": "123456"
+  },
+  "secrets": {
+    "secret_key": "live_ykSECRETvalue000"
+  },
+  "op": "refund",
+  "body": {
+    "amount": {
+      "minor": 19900,
+      "currency": "RUB",
+      "exp": 2
+    },
+    "external_id": "2f1c0000-000f-5000-8000-000000000001",
+    "idempotency_key": "mikan-refund-4217"
+  },
+  "provider": [
+    {
+      "method": "GET",
+      "url": "https://api.yookassa.ru/v3/payments/2f1c0000-000f-5000-8000-000000000001",
+      "headers": {
+        "Authorization": "Basic MTIzNDU2OmxpdmVfeWtTRUNSRVR2YWx1ZTAwMA==",
+        "Content-Type": "application/json"
+      },
+      "body": "",
+      "answer": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": "{\"id\":\"2f1c0000-000f-5000-8000-000000000001\",\"status\":\"succeeded\",\"amount\":{\"value\":\"199.00\",\"currency\":\"RUB\"},\"confirmation\":{\"type\":\"redirect\",\"confirmation_url\":\"https://yoomoney.ru/checkout/payments/v2/contract?orderId=2f1c0000-000f-5000-8000-000000000001\"},\"created_at\":\"2026-12-24T10:00:00.000Z\",\"paid\":false,\"refundable\":false,\"test\":false}"
+      }
+    },
+    {
+      "method": "POST",
+      "url": "https://api.yookassa.ru/v3/refunds",
+      "headers": {
+        "Authorization": "Basic MTIzNDU2OmxpdmVfeWtTRUNSRVR2YWx1ZTAwMA==",
+        "Content-Type": "application/json",
+        "Idempotence-Key": "mikan-refund-e50ec0fefd01e00e5f582c7bcd720fc4"
+      },
+      "body": "{\"amount\":{\"value\":\"199.00\",\"currency\":\"RUB\"},\"payment_id\":\"2f1c0000-000f-5000-8000-000000000001\"}",
+      "answer": {
+        "status": 401,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": "{\"type\":\"error\",\"id\":\"ab5a11cd-13cc-4e33-af8b-75a74e18dd09\",\"code\":\"invalid_credentials\",\"description\":\"in words\"}"
+      }
+    }
+  ],
+  "v1": {
+    "status": 422,
+    "body": {
+      "code": "bad_credentials",
+      "message": "YooKassa refused the shop ID or the secret key"
+    }
+  }
+}
