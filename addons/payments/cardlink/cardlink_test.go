@@ -133,7 +133,7 @@ func TestPostbackSignatures(t *testing.T) {
 	}
 	// A key the panel cannot read is no proof of a forgery: Cardlink is to send the postback again.
 	p.Reenter("api_token")
-	if got := outcome(p.Notify(t.Context(), postback(signed(payment(), apiToken, "OutSum", "InvId").Encode()))); got != unavailable {
+	if got := outcome(p.HandOver(t.Context(), postback(signed(payment(), apiToken, "OutSum", "InvId").Encode()))); got != unavailable {
 		t.Errorf("with the token to enter again: %s", got)
 	}
 }

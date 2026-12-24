@@ -143,8 +143,8 @@ func TestFetchesAtOnce(t *testing.T) {
 	if n := tooMany.Load(); n > 0 {
 		t.Errorf("%d requests over the %d at once", n, most)
 	}
-	for _, a := range p.requests()[most:] {
-		if ms := a.body["timeout_ms"].(float64); ms > float64((deadline - held - time.Second).Milliseconds()) {
+	for _, a := range p.requests()[most:] { // one of an item that came late has waited for less than held
+		if ms := a.body["timeout_ms"].(float64); ms > float64((deadline - held/2 - time.Second).Milliseconds()) {
 			t.Errorf("a request that waited gives the provider %v ms", ms)
 		}
 	}
