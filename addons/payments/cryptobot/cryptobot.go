@@ -113,14 +113,15 @@ func (b cryptoBot) Check(ctx context.Context, c *provider.Call) error {
 }
 
 // CreateInvoice opens an invoice in fiat. Crypto Pay has no idempotency keys: the key goes into the
-// payload, and an active invoice with it is the one an earlier attempt opened.
+// payload, and an active invoice with it is the one an earlier attempt opened. One of another sum is of a
+// panel that counted its orders before this one: the buyer would pay what that one asked for.
 func (b cryptoBot) CreateInvoice(ctx context.Context, c *provider.Call, r provider.InvoiceRequest) (provider.Invoice, error) {
 	var active invoices
 	if err := b.call(ctx, c, "getInvoices", map[string]any{"status": "active", "count": activeLooked}, &active); err != nil {
 		return provider.Invoice{}, err
 	}
 	for _, inv := range active.Items {
-		if found, ok := inv.opened(r.BrowserCheckout); ok && inv.Payload == r.IdempotencyKey {
+		if found, ok := inv.opened(r.BrowserCheckout); ok && inv.Payload == r.IdempotencyKey && inv.isFor(r.Amount) {
 			return found, nil
 		}
 	}
@@ -172,9 +173,20 @@ func (b cryptoBot) Status(ctx context.Context, c *provider.Call, externalID stri
 	return provider.Status{}, provider.NotFound("CryptoBot has no such invoice")
 }
 
-func (i invoice) state() (provider.Status, error) {
+// price is the sum of an invoice in fiat.
+func (i invoice) price() (_ provider.Money, ok bool) {
 	minor, ok := provider.ParseMinor(strings.Trim(string(i.Amount), `"`))
-	if !ok || i.Fiat == "" {
+	return provider.Money{Minor: minor, Currency: i.Fiat}, ok && i.Fiat != ""
+}
+
+func (i invoice) isFor(sum provider.Money) bool {
+	price, ok := i.price()
+	return ok && price == sum
+}
+
+func (i invoice) state() (provider.Status, error) {
+	price, ok := i.price()
+	if !ok {
 		return provider.Status{}, provider.ProviderUnavailable("CryptoBot gave an invoice without a fiat amount")
 	}
 	status := provider.StatusPending
@@ -184,7 +196,7 @@ func (i invoice) state() (provider.Status, error) {
 	case "expired":
 		status = provider.StatusCanceled
 	}
-	return provider.Status{Status: status, Amount: provider.Money{Minor: minor, Currency: i.Fiat}}, nil
+	return provider.Status{Status: status, Amount: price}, nil
 }
 
 // Webhook takes an update signed by the token and names the invoice of invoice_paid. Other updates are
