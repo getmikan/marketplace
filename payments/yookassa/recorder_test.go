@@ -255,7 +255,7 @@ func record(t *testing.T, s scenario) []golden {
 		s.secrets = goldenSecrets
 	}
 	now := time.Date(2026, 12, 24, 10, 0, 0, 0, time.UTC)
-	provider := &scriptedProvider{t: t}
+	provider := &scriptedProvider{t: t, seen: map[string]bool{}}
 	logs := &bytes.Buffer{}
 	log := slog.New(slog.NewTextHandler(logs, nil))
 	p := goldenProvider(goldenManifest(t), &http.Client{Transport: provider, Timeout: adapter.ProviderTimeout}, log, func() time.Time { return now })
@@ -285,6 +285,7 @@ type scriptedProvider struct {
 	t       *testing.T
 	answers []answer
 	asked   []exchange
+	seen    map[string]bool // values of the headers in goldenIgnore
 }
 
 func (p *scriptedProvider) run(h http.Handler, s scenario, st step) golden {
@@ -326,9 +327,11 @@ func (p *scriptedProvider) RoundTrip(r *http.Request) (*http.Response, error) {
 		}
 	}
 	for _, name := range goldenIgnore {
-		if r.Header.Get(name) == "" {
-			p.t.Errorf("no header %s", name)
+		value := r.Header.Get(name)
+		if value == "" || p.seen[value] {
+			p.t.Errorf("header %s has %q, want a new value", name, value)
 		}
+		p.seen[value] = true
 	}
 	if r.Body != nil {
 		raw, err := io.ReadAll(r.Body)

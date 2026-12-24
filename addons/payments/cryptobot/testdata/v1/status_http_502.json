@@ -1,0 +1,36 @@
+{
+  "name": "status_http_502",
+  "op": "status",
+  "settings": {},
+  "secrets": {
+    "token": "12345:AAcryptoTOKENvalue"
+  },
+  "body": {
+    "external_id": "7"
+  },
+  "provider": [
+    {
+      "method": "POST",
+      "url": "https://pay.crypt.bot/api/getInvoices",
+      "headers": {
+        "Content-Type": "application/json",
+        "Crypto-Pay-Api-Token": "12345:AAcryptoTOKENvalue"
+      },
+      "body": "{\"invoice_ids\":\"7\"}",
+      "answer": {
+        "status": 502,
+        "headers": {
+          "Content-Type": "text/html"
+        },
+        "body": "<html>Bad Gateway</html>"
+      }
+    }
+  ],
+  "v1": {
+    "status": 502,
+    "body": {
+      "code": "provider_unavailable",
+      "message": "CryptoBot answered HTTP 502"
+    }
+  }
+}

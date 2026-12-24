@@ -1,0 +1,27 @@
+{
+  "name": "webhook_paid",
+  "op": "webhook",
+  "settings": {},
+  "secrets": {
+    "token": "12345:AAcryptoTOKENvalue"
+  },
+  "body": {
+    "body": "eyJ1cGRhdGVfaWQiOjEsInVwZGF0ZV90eXBlIjoiaW52b2ljZV9wYWlkIiwicmVxdWVzdF9kYXRlIjoiMjAyNi0xMi0yNFQxMDowMDowMC4wMDBaIiwicGF5bG9hZCI6eyJpbnZvaWNlX2lkIjo3LCJoYXNoIjoiSVY3IiwiY3VycmVuY3lfdHlwZSI6ImZpYXQiLCJzdGF0dXMiOiJwYWlkIiwiZmlhdCI6IlJVQiIsImFtb3VudCI6IjE5OS4wMCIsInBheWxvYWQiOiJtaWthbi00MjE3IiwiYm90X2ludm9pY2VfdXJsIjoiaHR0cHM6Ly90Lm1lL0NyeXB0b0JvdD9zdGFydD1JVjcifX0=",
+    "headers": {
+      "Content-Type": [
+        "application/json"
+      ],
+      "Crypto-Pay-Api-Signature": [
+        "3d2644af5bc10f6f5e28d2476c3d26ebab92ef8090be5e9186a6199ec5402950"
+      ]
+    },
+    "remote_ip": "203.0.113.7"
+  },
+  "provider": [],
+  "v1": {
+    "status": 200,
+    "body": {
+      "external_id": "7"
+    }
+  }
+}

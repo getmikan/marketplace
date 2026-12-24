@@ -1,0 +1,60 @@
+{
+  "name": "invoice_again_another_order",
+  "op": "invoice",
+  "settings": {},
+  "secrets": {
+    "api_key": "rpk_live_abc123def456",
+    "signing_secret": "whsec_signing_secret_value"
+  },
+  "body": {
+    "amount": 19900,
+    "currency": "RUB",
+    "description": "VPN · Месяц",
+    "idempotency_key": "mikan-4217",
+    "payment_id": 4217,
+    "return_url": "https://panel.example.com/tg",
+    "webhook_url": "https://panel.example.com/s9Hj/pay/addon/rollypay/tok"
+  },
+  "provider": [
+    {
+      "method": "POST",
+      "url": "https://rollypay.io/api/v1/payments",
+      "headers": {
+        "Content-Type": "application/json",
+        "X-Api-Key": "rpk_live_abc123def456"
+      },
+      "body": "{\"amount\":\"199.00\",\"description\":\"VPN · Месяц\",\"fail_redirect_url\":\"https://panel.example.com/tg\",\"order_id\":\"mikan-4217\",\"payment_currency\":\"RUB\",\"success_redirect_url\":\"https://panel.example.com/tg\"}",
+      "answer": {
+        "status": 409,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": "{\"error\":\"in words\"}"
+      }
+    },
+    {
+      "method": "GET",
+      "url": "https://rollypay.io/api/v1/payments?limit=5&order_id=mikan-4217",
+      "headers": {
+        "X-Api-Key": "rpk_live_abc123def456"
+      },
+      "answer": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": "[{\"payment_id\":\"pay_a1b2c3d4-e5f6-7890-abcd-ef1234567890\",\"order_id\":\"mikan-42\",\"status\":\"created\",\"pay_url\":\"https://pay.rollypay.io/pay/tok_1\",\"amount\":\"199.00\",\"payment_currency\":\"RUB\"}]"
+      }
+    }
+  ],
+  "ignore": [
+    "X-Nonce"
+  ],
+  "v1": {
+    "status": 422,
+    "body": {
+      "code": "rollypay_order_exists",
+      "message": "RollyPay already has a closed payment for this order"
+    }
+  }
+}

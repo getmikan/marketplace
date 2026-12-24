@@ -1,0 +1,36 @@
+{
+  "name": "status_http_409",
+  "op": "status",
+  "settings": {},
+  "secrets": {
+    "token": "12345:AAcryptoTOKENvalue"
+  },
+  "body": {
+    "external_id": "7"
+  },
+  "provider": [
+    {
+      "method": "POST",
+      "url": "https://pay.crypt.bot/api/getInvoices",
+      "headers": {
+        "Content-Type": "application/json",
+        "Crypto-Pay-Api-Token": "12345:AAcryptoTOKENvalue"
+      },
+      "body": "{\"invoice_ids\":\"7\"}",
+      "answer": {
+        "status": 409,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": "{\"ok\":false,\"error\":{\"code\":409,\"name\":\"not a name\"}}"
+      }
+    }
+  ],
+  "v1": {
+    "status": 422,
+    "body": {
+      "code": "cryptobot_error",
+      "message": "CryptoBot refused the request (HTTP 409, error)"
+    }
+  }
+}

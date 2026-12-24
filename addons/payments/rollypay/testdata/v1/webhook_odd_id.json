@@ -1,0 +1,35 @@
+{
+  "name": "webhook_odd_id",
+  "op": "webhook",
+  "settings": {},
+  "secrets": {
+    "api_key": "rpk_live_abc123def456",
+    "signing_secret": "whsec_signing_secret_value"
+  },
+  "body": {
+    "body": "eyJldmVudF90eXBlIjoicGF5bWVudC5wYWlkIiwicGF5bWVudF9pZCI6Ii4uL3gifQ==",
+    "headers": {
+      "Content-Type": [
+        "application/json"
+      ],
+      "X-Signature": [
+        "019bd5014cb4688347cfdaaeb2b5c77f36fc1b10f9f6d9e9093cd45c9d472afe"
+      ],
+      "X-Timestamp": [
+        "1767225600"
+      ]
+    },
+    "remote_ip": "203.0.113.5"
+  },
+  "provider": [],
+  "ignore": [
+    "X-Nonce"
+  ],
+  "v1": {
+    "status": 400,
+    "body": {
+      "code": "bad_request",
+      "message": "a paid event without a payment"
+    }
+  }
+}

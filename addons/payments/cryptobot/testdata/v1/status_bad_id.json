@@ -1,0 +1,19 @@
+{
+  "name": "status_bad_id",
+  "op": "status",
+  "settings": {},
+  "secrets": {
+    "token": "12345:AAcryptoTOKENvalue"
+  },
+  "body": {
+    "external_id": "1,2"
+  },
+  "provider": [],
+  "v1": {
+    "status": 400,
+    "body": {
+      "code": "bad_request",
+      "message": "external_id is not a CryptoBot invoice id"
+    }
+  }
+}

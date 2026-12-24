@@ -1,0 +1,27 @@
+{
+  "name": "webhook_forged_chargeback",
+  "op": "webhook",
+  "settings": {
+    "shop_id": "LXZv3R7Q8B"
+  },
+  "secrets": {
+    "api_token": "72|golden-cardlink-token-for-tests"
+  },
+  "body": {
+    "body": "QmlsbElkPUdrTFd2S3gzJklkPUMxJkludklkPW1pa2FuLTQyMTcmUGF5bWVudElkPVAxJlNpZ25hdHVyZVZhbHVlPUY3QjE0ODcwRUNCRDRBMjMzNzI4OTlEM0I4MjkyMDE5JlN0YXR1cz1TVUNDRVNT",
+    "headers": {
+      "Content-Type": [
+        "application/x-www-form-urlencoded"
+      ]
+    },
+    "remote_ip": "203.0.113.5"
+  },
+  "provider": [],
+  "v1": {
+    "status": 400,
+    "body": {
+      "code": "bad_request",
+      "message": "the postback signature does not match the API token"
+    }
+  }
+}

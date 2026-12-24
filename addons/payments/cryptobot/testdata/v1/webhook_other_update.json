@@ -1,0 +1,25 @@
+{
+  "name": "webhook_other_update",
+  "op": "webhook",
+  "settings": {},
+  "secrets": {
+    "token": "12345:AAcryptoTOKENvalue"
+  },
+  "body": {
+    "body": "eyJ1cGRhdGVfaWQiOjIsInVwZGF0ZV90eXBlIjoiaW52b2ljZV9leHBpcmVkIiwicGF5bG9hZCI6eyJpbnZvaWNlX2lkIjo4fX0=",
+    "headers": {
+      "Content-Type": [
+        "application/json"
+      ],
+      "Crypto-Pay-Api-Signature": [
+        "d2830706120419f57eeb06acbe9228b0710f0301b7636a4a7322199aba877460"
+      ]
+    },
+    "remote_ip": "203.0.113.7"
+  },
+  "provider": [],
+  "v1": {
+    "status": 200,
+    "body": {}
+  }
+}

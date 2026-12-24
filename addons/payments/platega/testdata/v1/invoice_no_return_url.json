@@ -1,0 +1,27 @@
+{
+  "name": "invoice_no_return_url",
+  "op": "invoice",
+  "settings": {
+    "merchant_id": "1a021d91-9b26-4762-b303-5d4aac74e921"
+  },
+  "secrets": {
+    "secret": "platega-secret-value"
+  },
+  "body": {
+    "amount": 19900,
+    "currency": "RUB",
+    "description": "VPN · Месяц",
+    "idempotency_key": "mikan-4217",
+    "payment_id": 4217,
+    "return_url": "",
+    "webhook_url": "https://panel.example.com/s9Hj/pay/addon/platega/tok"
+  },
+  "provider": [],
+  "v1": {
+    "status": 400,
+    "body": {
+      "code": "bad_request",
+      "message": "Platega needs return_url"
+    }
+  }
+}

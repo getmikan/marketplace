@@ -1,0 +1,21 @@
+{
+  "name": "status_no_id",
+  "op": "status",
+  "settings": {
+    "shop_id": "LXZv3R7Q8B"
+  },
+  "secrets": {
+    "api_token": "72|golden-cardlink-token-for-tests"
+  },
+  "body": {
+    "external_id": ""
+  },
+  "provider": [],
+  "v1": {
+    "status": 400,
+    "body": {
+      "code": "bad_request",
+      "message": "external_id is required"
+    }
+  }
+}

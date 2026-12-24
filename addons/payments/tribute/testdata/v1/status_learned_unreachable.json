@@ -1,0 +1,32 @@
+{
+  "name": "status_learned_unreachable",
+  "op": "status",
+  "settings": {},
+  "secrets": {
+    "api_key": "trb_KEY-for-tests_7f3a9c"
+  },
+  "body": {
+    "external_id": "11.7012345678.4217"
+  },
+  "provider": [
+    {
+      "method": "GET",
+      "url": "https://tribute.tg/api/v1/products/11",
+      "headers": {
+        "Accept": "application/json",
+        "Api-Key": "trb_KEY-for-tests_7f3a9c"
+      },
+      "answer": {
+        "status": 0
+      }
+    }
+  ],
+  "v1": {
+    "status": 200,
+    "body": {
+      "status": "pending",
+      "amount": 0,
+      "currency": ""
+    }
+  }
+}

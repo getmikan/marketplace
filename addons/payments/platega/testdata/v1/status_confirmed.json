@@ -1,0 +1,38 @@
+{
+  "name": "status_confirmed",
+  "op": "status",
+  "settings": {
+    "merchant_id": "1a021d91-9b26-4762-b303-5d4aac74e921"
+  },
+  "secrets": {
+    "secret": "platega-secret-value"
+  },
+  "body": {
+    "external_id": "3fa85f64-5717-4562-b3fc-2c963f66afa6"
+  },
+  "provider": [
+    {
+      "method": "GET",
+      "url": "https://app.platega.io/transaction/3fa85f64-5717-4562-b3fc-2c963f66afa6",
+      "headers": {
+        "X-Merchantid": "1a021d91-9b26-4762-b303-5d4aac74e921",
+        "X-Secret": "platega-secret-value"
+      },
+      "answer": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": "{\"id\":\"3fa85f64-5717-4562-b3fc-2c963f66afa6\",\"status\":\"CONFIRMED\",\"paymentDetails\":{\"amount\":199,\"currency\":\"RUB\"},\"payload\":\"mikan-4217\"}"
+      }
+    }
+  ],
+  "v1": {
+    "status": 200,
+    "body": {
+      "status": "paid",
+      "amount": 19900,
+      "currency": "RUB"
+    }
+  }
+}

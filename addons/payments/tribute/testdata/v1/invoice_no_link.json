@@ -1,0 +1,42 @@
+{
+  "name": "invoice_no_link",
+  "op": "invoice",
+  "settings": {},
+  "secrets": {
+    "api_key": "trb_KEY-for-tests_7f3a9c"
+  },
+  "body": {
+    "amount": 700,
+    "currency": "RUB",
+    "description": "VPN · Месяц",
+    "idempotency_key": "mikan-4217",
+    "payment_id": 4217,
+    "return_url": "https://t.me/mikan_bot",
+    "tg_id": 7012345678,
+    "webhook_url": "https://panel.example.com/s9Hj/pay/addon/tribute/tok"
+  },
+  "provider": [
+    {
+      "method": "GET",
+      "url": "https://tribute.tg/api/v1/products?page=1&size=100&type=digital",
+      "headers": {
+        "Accept": "application/json",
+        "Api-Key": "trb_KEY-for-tests_7f3a9c"
+      },
+      "answer": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": "{\"meta\":{\"total\":1},\"rows\":[{\"id\":19,\"type\":\"digital\",\"amount\":700,\"currency\":\"RUB\",\"status\":\"approved\",\"link\":\"\",\"webLink\":\"\"}]}"
+      }
+    }
+  ],
+  "v1": {
+    "status": 502,
+    "body": {
+      "code": "provider_unavailable",
+      "message": "Tribute gave no link to the product"
+    }
+  }
+}

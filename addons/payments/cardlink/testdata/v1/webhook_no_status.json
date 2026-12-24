@@ -1,0 +1,24 @@
+{
+  "name": "webhook_no_status",
+  "op": "webhook",
+  "settings": {
+    "shop_id": "LXZv3R7Q8B"
+  },
+  "secrets": {
+    "api_token": "72|golden-cardlink-token-for-tests"
+  },
+  "body": {
+    "body": "QWNjb3VudFR5cGU9QkFOS19DQVJEJkNvbW1pc3Npb249Mi41NCZDdXJyZW5jeUluPVJVQiZJbnZJZD1taWthbi00MjE3Jk91dFN1bT0xOTkuMDAmU2lnbmF0dXJlVmFsdWU9NjdEOTBGMzgxRTQ5OUJENzk4MDM0RDk1RjdENUQ2NkYmU3RhdHVzPSZUcnNJZD1Ha0xXdkt4Mw==",
+    "headers": {
+      "Content-Type": [
+        "application/x-www-form-urlencoded"
+      ]
+    },
+    "remote_ip": "203.0.113.5"
+  },
+  "provider": [],
+  "v1": {
+    "status": 200,
+    "body": {}
+  }
+}

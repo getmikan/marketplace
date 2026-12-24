@@ -1,0 +1,36 @@
+{
+  "name": "status_no_invoice",
+  "op": "status",
+  "settings": {},
+  "secrets": {
+    "token": "12345:AAcryptoTOKENvalue"
+  },
+  "body": {
+    "external_id": "999"
+  },
+  "provider": [
+    {
+      "method": "POST",
+      "url": "https://pay.crypt.bot/api/getInvoices",
+      "headers": {
+        "Content-Type": "application/json",
+        "Crypto-Pay-Api-Token": "12345:AAcryptoTOKENvalue"
+      },
+      "body": "{\"invoice_ids\":\"999\"}",
+      "answer": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": "{\"ok\":true,\"result\":{\"items\":[]}}"
+      }
+    }
+  ],
+  "v1": {
+    "status": 404,
+    "body": {
+      "code": "not_found",
+      "message": "CryptoBot has no such invoice"
+    }
+  }
+}

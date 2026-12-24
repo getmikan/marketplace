@@ -1,0 +1,33 @@
+{
+  "name": "check_wrong_key",
+  "op": "check",
+  "settings": {},
+  "secrets": {
+    "api_key": "trb_another-key-for-tests"
+  },
+  "body": {},
+  "provider": [
+    {
+      "method": "GET",
+      "url": "https://tribute.tg/api/v1/products?page=1&size=100&type=digital",
+      "headers": {
+        "Accept": "application/json",
+        "Api-Key": "trb_another-key-for-tests"
+      },
+      "answer": {
+        "status": 401,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": "{\"error\":\"no_access\",\"message\":\"Invalid API key\"}"
+      }
+    }
+  ],
+  "v1": {
+    "status": 422,
+    "body": {
+      "code": "bad_credentials",
+      "message": "Tribute refused the API key"
+    }
+  }
+}
