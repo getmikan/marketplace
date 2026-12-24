@@ -320,3 +320,33 @@ func TestPlanDownloads(t *testing.T) {
 		}
 	}
 }
+
+// The owner's account is kept by its id. A snapshot from before the field gets it by itself; a
+// repository of another account waits for a person, even under the same name.
+func TestPlanOwnerID(t *testing.T) {
+	have := addon("hello", "github.com/Author/hello", 7, "a")
+	other := addon("other", "github.com/Author/hello", 7, "c")
+	of := func(owner int64) map[int64]Read {
+		r := repo(7, "Author/hello")
+		r.Owner.ID = owner
+		return map[int64]Read{7: {Repo: r, Doc: doc("", have.Entry, other.Entry)}}
+	}
+
+	p := MakePlan(State{Addons: []Addon{have, other}}, of(42), nil, 900)
+	if len(p.Reviews) != 0 || len(p.Commit) != 2 || decode(t, p.Commit[have.Path()]).OwnerID != 42 || decode(t, p.Commit[have.Path()]).UpdatedAt != 100 {
+		t.Fatalf("the id is added by itself, and is no new build: %+v", p)
+	}
+	have.OwnerID = 42 // the other one came later and has none yet
+	p = MakePlan(State{Addons: []Addon{other, have}}, of(43), nil, 900)
+	if len(p.Commit) != 0 || len(p.Reviews) != 1 || len(p.Reviews[0].Files) != 2 || !strings.Contains(p.Reviews[0].Body, "another account") {
+		t.Fatalf("another account waits for a person, with everything of the repository: %+v", p)
+	}
+	other.OwnerID = 42
+	if p := MakePlan(State{Addons: []Addon{have, other}}, of(0), nil, 900); len(p.Commit) != 0 || len(p.Reviews) != 0 {
+		t.Fatalf("an answer without the owner changes nothing: %+v", p)
+	}
+	p = MakePlan(State{}, nil, of(42), 900)
+	if len(p.Reviews) != 1 || decode(t, p.Reviews[0].Files[have.Path()]).OwnerID != 42 {
+		t.Fatalf("a new repository comes with it: %+v", p.Reviews)
+	}
+}

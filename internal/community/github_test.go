@@ -49,7 +49,7 @@ func (f *fakeGitHub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		reply(map[string]any{"items": []any{map[string]any{"id": 7, "full_name": "Author/hello", "topics": []string{"mikan-addon"}, "stargazers_count": 2}}})
 	case p == "/repositories/7":
-		reply(map[string]any{"id": 7, "full_name": "Author/hello"})
+		reply(map[string]any{"id": 7, "full_name": "Author/hello", "owner": map[string]any{"id": 42, "login": "Author"}})
 	case p == "/repositories/8":
 		http.NotFound(w, r)
 	case p == "/repos/Author/hello/releases/latest":
@@ -139,6 +139,9 @@ func TestGitHubReads(t *testing.T) {
 	repos, err := g.Search(ctx, Topic)
 	if err != nil || len(repos) != 1 || repos[0].FullName != "Author/hello" || repos[0].Stars != 2 {
 		t.Fatalf("search: %v %+v", err, repos)
+	}
+	if r, err := g.RepoByID(ctx, 7); err != nil || r == nil || r.Owner.ID != 42 {
+		t.Fatalf("the owner's id: %+v, %v", r, err)
 	}
 	if r, err := g.RepoByID(ctx, 8); err != nil || r != nil {
 		t.Fatalf("a repository gone: %v %+v", err, r)
