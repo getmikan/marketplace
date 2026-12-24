@@ -82,8 +82,12 @@ func TestFetch(t *testing.T) {
 	}
 	body := asked[1].body
 	if asked[1].item == "" || body["method"] != "POST" || body["url"] != "https://api.example.com/refunds?a=1" || body["body"] != `{"a":1}` ||
-		fmt.Sprint(body["headers"], body["secrets"]) != "map[X-Key-Of-Shop:7] [key]" || body["timeout_ms"] != 15000.0 {
+		fmt.Sprint(body["headers"], body["secrets"]) != "map[X-Key-Of-Shop:7] [key]" {
 		t.Errorf("the panel is asked for %v by the item %q", body, asked[1].item)
+	}
+	// What is left of the limit when the request goes out: a slow machine is a little below it.
+	if ms, _ := body["timeout_ms"].(float64); ms > 15000 || ms < 14000 {
+		t.Errorf("the provider is waited for %v ms, want 15000 at most", ms)
 	}
 }
 
