@@ -150,8 +150,8 @@ that:
 1. `plan-v3` compares `addons/` with the last release. If it fails, the run is red, and a changed
    `index.json` still comes out with v3 as it was.
 2. `image-v3` builds each new version for amd64 and arm64, asks the image what it is and pushes it.
-   A version that has been pushed is never pushed again: if a run failed after that, run its failed
-   jobs again, or raise the version.
+   A version that has been pushed is never pushed again, so if the run fails later, run its failed
+   jobs again: in a new run the version has to be raised. A failed image holds both catalogs back.
 3. `publish` waits for the maintainer's approval, signs, and leaves the release as a draft.
 4. `timestamp` signs the freshness of that very root and publishes the draft. If it fails, the
    previous release stays the latest: run the job again. A draft that is not wanted is deleted by
